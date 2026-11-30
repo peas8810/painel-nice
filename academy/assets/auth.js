@@ -444,11 +444,52 @@ $('notification-preferences').addEventListener('submit',async e=>{
  const {error}=await db.from('academy_notification_preferences').upsert(payload,{onConflict:'user_id'});
  message('notify-preferences-status',error?'Não foi possível salvar: '+error.message:'Preferências salvas. O WhatsApp depende de ativação da API oficial.');
 });
-let refreshTicket=0,lastLoadedUserId=null,authRecoveryRetry=0;
+let refreshTicket=0,lastLoadedUserId=null,authRecoveryRetry=0,pendingContactUser=null;
+const whatsappFormat='Informe um WhatsApp com DDI e DDD. Exemplo: +55 (31) 99999-9999.';
+function normalizeRegistrationPhone(value){
+ const raw=String(value||'').trim();
+ if(!/^\+?[0-9 ().-]+$/.test(raw))return '';
+ let phone=raw.replace(/[ ().-]/g,'');
+ if(!phone.startsWith('+'))phone=/^[1-9][0-9][0-9]{8,9}$/.test(phone)?'+55'+phone:'+'+phone;
+ if(!/^\+[1-9][0-9]{7,14}$/.test(phone))return '';
+ if(phone.startsWith('+55')&&!/^\+55[1-9][0-9][0-9]{8,9}$/.test(phone))return '';
+ return phone;
+}
+async function saveRegistrationContact(userId,fullName,phone){
+ const profile={full_name:fullName,whatsapp_phone:phone};
+ const {error}=await db.from('academy_profiles').insert({...profile,user_id:userId});
+ if(!error)return;
+ if(error.code!=='23505')throw error;
+ const {error:updateError}=await db.from('academy_profiles').update(profile)
+  .eq('user_id',userId).is('whatsapp_phone',null);
+ if(updateError)throw updateError;
+}
+for(const id of ['register-whatsapp','academy-contact-phone']){
+ $(id).addEventListener('input',()=>$(id).setCustomValidity(''));
+}
+$('academy-contact-form').addEventListener('submit',async event=>{
+ event.preventDefault();
+ const input=$('academy-contact-phone'),phone=normalizeRegistrationPhone(input.value);
+ if(!phone){input.setCustomValidity(whatsappFormat);input.reportValidity();return}
+ const userId=pendingContactUser;
+ if(!userId)return;
+ const fullName=$('academy-contact-name').value.trim();
+ if(fullName.length<3){message('academy-contact-status','Informe seu nome completo.');return}
+ const button=event.currentTarget.querySelector('button[type=submit]');
+ button.disabled=true;
+ message('academy-contact-status','Salvando seu contato…');
+ try{
+  await saveRegistrationContact(userId,fullName,phone);
+  if(pendingContactUser===userId)await refresh();
+ }catch{
+  if(pendingContactUser===userId)message('academy-contact-status','Não foi possível salvar o WhatsApp. Tente novamente.');
+ }finally{button.disabled=false}
+});
 const authTimeout=(promise,ms=11000)=>Promise.race([promise,new Promise((_,reject)=>setTimeout(()=>reject(new Error('AUTH_TIMEOUT')),ms))]);
 function showAuthRecovery(reason){
  display('loading-view',false);
  display('student-view',false);
+ display('academy-contact-view',false);
  display('visitor-view',true);
  authTab('login');
  message('login-status',reason||'Não foi possível recuperar sua sessão. Entre novamente ou tente reconectar.');
@@ -460,7 +501,10 @@ function showAuthRecovery(reason){
 async function refresh({explicitSignOut=false}={}){
  const ticket=++refreshTicket;
  if(explicitSignOut){
-  currentUser=null;lastLoadedUserId=null;currentRevision++;
+  currentUser=null;lastLoadedUserId=null;pendingContactUser=null;currentRevision++;
+  $('academy-contact-form').reset();$('academy-contact-phone').setCustomValidity('');
+  message('academy-contact-status','');
+  display('academy-contact-view',false);
   display('loading-view',false);display('visitor-view',true);display('student-view',false);
   resetEdit();$('tracking').replaceChildren();$('student-email').textContent='';
   return;
@@ -483,27 +527,64 @@ async function refresh({explicitSignOut=false}={}){
   let saved=null;
   try{const {data}=await authTimeout(db.auth.getSession(),4500);saved=data?.session?.user||null}catch{}
   if(ticket!==refreshTicket)return;
-  if(saved?.id){
-   currentUser=saved;
-   display('loading-view',false);display('visitor-view',false);display('student-view',true);
-   $('student-email').textContent='Conectado como '+(saved.email||'aluno');
-   message('request-status','Verificando conexão com o Academy…');
-   await Promise.allSettled([listRequests(),loadActivityTypes(),loadNotificationPreferences()]);
-   if(ticket===refreshTicket&&!authRecoveryRetry){authRecoveryRetry=1;setTimeout(()=>refresh(),2200);}
+  if(!saved?.id){
+   showAuthRecovery('Não foi possível confirmar sua conexão com o Academy. Clique em “Tentar reconectar” ou entre novamente.');
    return;
   }
-  showAuthRecovery('Não foi possível confirmar sua conexão com o Academy. Clique em “Tentar reconectar” ou entre novamente.');
-  return;
- }
- authRecoveryRetry=0;
+  user=saved;
+  if(!authRecoveryRetry){authRecoveryRetry=1;setTimeout(()=>refresh(),2200)}
+ }else authRecoveryRetry=0;
  if(!user){
-  currentUser=null;lastLoadedUserId=null;currentRevision++;
+  currentUser=null;lastLoadedUserId=null;pendingContactUser=null;currentRevision++;
+  $('academy-contact-form').reset();$('academy-contact-phone').setCustomValidity('');
+  message('academy-contact-status','');
+  display('academy-contact-view',false);
   display('loading-view',false);display('visitor-view',true);display('student-view',false);
   resetEdit();$('tracking').replaceChildren();$('student-email').textContent='';
   return;
  }
  const userChanged=currentUser?.id!==user.id;
- currentUser=user;
+ if(userChanged){
+  let profile;
+  const metadata=user.user_metadata||{};
+  const declaredPhone=normalizeRegistrationPhone(metadata.academy_registration_whatsapp);
+  try{
+   const result=await authTimeout(db.from('academy_profiles').select('full_name,whatsapp_phone').eq('user_id',user.id).maybeSingle());
+   if(ticket!==refreshTicket)return;
+   if(result.error)throw result.error;
+   profile=result.data;
+  }catch{
+   if(ticket===refreshTicket)showAuthRecovery('Não foi possível consultar seu cadastro. Tente reconectar.');
+   return;
+  }
+  const fullName=String(profile?.full_name||metadata.full_name||metadata.name||'').trim().slice(0,180);
+  if(!profile?.whatsapp_phone&&declaredPhone&&fullName.length>=3){
+   try{
+    await authTimeout(saveRegistrationContact(user.id,fullName,declaredPhone));
+    profile={full_name:fullName,whatsapp_phone:declaredPhone};
+   }catch{
+    // Keep the submitted number available for a manual retry below.
+   }
+  }
+  if(ticket!==refreshTicket)return;
+  if(!profile?.whatsapp_phone){
+   currentUser=null;lastLoadedUserId=null;
+   if(pendingContactUser!==user.id){
+    $('academy-contact-name').value=fullName;
+    $('academy-contact-phone').value=declaredPhone;
+    $('academy-contact-phone').setCustomValidity('');
+   }
+   pendingContactUser=user.id;
+   message('academy-contact-status',declaredPhone?'Confirme os dados para concluir o cadastro.':'');
+   display('loading-view',false);display('visitor-view',false);display('student-view',false);
+   display('academy-contact-view',true);
+   return;
+  }
+ }
+ currentUser=user;pendingContactUser=null;
+ $('academy-contact-form').reset();
+ message('academy-contact-status','');
+ display('academy-contact-view',false);
  display('loading-view',false);display('visitor-view',false);display('student-view',true);
  $('student-email').textContent='Conectado como '+user.email;
  const retry=$('academy-auth-retry');if(retry)retry.hidden=true;
@@ -513,10 +594,25 @@ async function refresh({explicitSignOut=false}={}){
 }
 $('register').addEventListener('submit',async e=>{e.preventDefault();const form=e.currentTarget;if(!form.reportValidity())return;const full_name=$('name').value.trim(),email=$('email').value.trim(),password=$('password').value;
  if(full_name.length<3||password.length<12){message('registration-status','Informe nome e senha de pelo menos 12 caracteres.');return}
+ const phoneInput=$('register-whatsapp'),phone=normalizeRegistrationPhone(phoneInput.value);
+ if(!phone){phoneInput.setCustomValidity(whatsappFormat);phoneInput.reportValidity();return}
+ const button=form.querySelector('button[type=submit]');
+ button.disabled=true;
  message('registration-status','Criando conta…');
- const {error}=await db.auth.signUp({email,password,options:{emailRedirectTo:location.origin+'/academy/portal/',data:{full_name}}});
- $('password').value='';
- message('registration-status',error?'Não foi possível concluir o cadastro: '+error.message:'Confira seu e-mail, confirme a conta e depois entre no portal.');
+ try{
+  const {error}=await db.auth.signUp({email,password,options:{
+   emailRedirectTo:location.origin+'/academy/portal/',
+   data:{full_name,academy_registration_whatsapp:phone}
+  }});
+  if(error)throw error;
+  form.reset();
+  message('registration-status','Confira seu e-mail, confirme a conta e depois entre no portal.');
+ }catch(error){
+  message('registration-status','Não foi possível concluir o cadastro: '+error.message);
+ }finally{
+  $('password').value='';
+  button.disabled=false;
+ }
 });
 $('academy-login').addEventListener('submit',async e=>{e.preventDefault();if(!e.currentTarget.reportValidity())return;
  message('login-status','Autenticando…');
@@ -533,7 +629,10 @@ $('academy-new-password').addEventListener('submit',async e=>{e.preventDefault()
  const {error}=await db.auth.updateUser({password:$('academy-new-pass').value});$('academy-new-pass').value='';
  message('login-status',error?'Erro: '+error.message:'Senha alterada. Entre com seus dados.');if(!error)display('academy-new-password',false);
 });
-$('academy-logout').onclick=async()=>{await db.auth.signOut();await refresh()};
+$('academy-logout').onclick=$('academy-contact-logout').onclick=async()=>{
+ await db.auth.signOut();
+ await refresh();
+};
 async function listEvidence(){if(!currentUser)return;const el=$('evidence-list');el.replaceChildren();const {data,error}=await db.from('academy_evidence').select('file_name,review_status,request_id,created_at').order('created_at',{ascending:false}).limit(100);if(error){el.textContent='Não foi possível carregar comprovantes: '+error.message;return}(data||[]).forEach(x=>{const p=document.createElement('p');p.className='notice';p.textContent=x.file_name+' — '+x.review_status+' — '+x.request_id.slice(0,8);el.append(p)})}
 async function uploadEvidenceFile(file,requestId){
  const {data:{user}}=await db.auth.getUser();
@@ -586,7 +685,7 @@ $('request').addEventListener('submit',async e=>{e.preventDefault();if(!e.curren
  if(!error){resetEdit();await listRequests();window.dispatchEvent(new Event('academy-request-saved'))}message('request-status',outcome);
 });
 db.auth.onAuthStateChange(event=>{
- if(event==='PASSWORD_RECOVERY'){display('student-view',false);display('visitor-view',true);authTab('login');display('academy-new-password',true);message('login-status','Defina sua nova senha abaixo.');return}
+ if(event==='PASSWORD_RECOVERY'){display('academy-contact-view',false);display('student-view',false);display('visitor-view',true);authTab('login');display('academy-new-password',true);message('login-status','Defina sua nova senha abaixo.');return}
  if(event==='SIGNED_OUT'){setTimeout(()=>refresh({explicitSignOut:true}),0);return}
  if(event==='SIGNED_IN'){setTimeout(()=>refresh(),0)}
  // TOKEN_REFRESHED and INITIAL_SESSION must not reset the visible page or refetch every form.
