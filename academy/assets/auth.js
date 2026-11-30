@@ -512,7 +512,7 @@ async function refresh({explicitSignOut=false}={}){
  let user=null,authError=null;
  try{
   const {data,error}=await authTimeout(db.auth.getUser());
-  if(error)authError=error;else user=data?.user||null;
+  if(error&&error.name!=='AuthSessionMissingError')authError=error;else user=data?.user||null;
  }catch(e){authError=e}
  if(ticket!==refreshTicket)return;
  if(authError){
