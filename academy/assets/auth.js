@@ -430,19 +430,25 @@ async function deleteRequest(item){
 }
 async function loadNotificationPreferences(){
  if(!currentUser)return;
- const {data,error}=await db.from('academy_notification_preferences').select('email_enabled,whatsapp_phone,whatsapp_opt_in').eq('user_id',currentUser.id).maybeSingle();
- if(error){message('notify-preferences-status','Preferências indisponíveis: '+error.message);return}
+ const userId=currentUser.id;
+ const [{data,error},{data:profile}]=await Promise.all([db.from('academy_notification_preferences').select('email_enabled,whatsapp_phone,whatsapp_opt_in').eq('user_id',userId).maybeSingle(),db.from('academy_profiles').select('whatsapp_phone').eq('user_id',userId).maybeSingle()]);
+ if(currentUser?.id!==userId)return;
+ if(error){message('notify-preferences-status','Preferências indisponíveis. Tente novamente.');return}
  $('notify-email').checked=data?.email_enabled??true;
- $('notify-whatsapp-phone').value=data?.whatsapp_phone||'';
+ $('notify-whatsapp-phone').value=data?.whatsapp_phone||profile?.whatsapp_phone||'';
  $('notify-whatsapp-consent').checked=!!data?.whatsapp_opt_in;
 }
 $('notification-preferences').addEventListener('submit',async e=>{
  e.preventDefault();const {data:{user}}=await db.auth.getUser();if(!user)return;
- const consent=$('notify-whatsapp-consent').checked,phone=$('notify-whatsapp-phone').value.trim();
- if(consent&&!/^\+[1-9][0-9]{7,14}$/.test(phone)){message('notify-preferences-status','Informe o número com DDI, por exemplo +5531999999999.');return}
- const payload={user_id:user.id,email_enabled:$('notify-email').checked,whatsapp_phone:phone||null,whatsapp_opt_in:consent,whatsapp_opt_in_at:consent?new Date().toISOString():null,updated_at:new Date().toISOString()};
+ const consent=$('notify-whatsapp-consent').checked,raw=$('notify-whatsapp-phone').value.trim(),phone=normalizeRegistrationPhone(raw);
+ if((raw||consent)&&!phone){message('notify-preferences-status','Informe o número com DDI e DDD, por exemplo +5531999999999.');return}
+ const {data:old,error:readError}=await db.from('academy_notification_preferences').select('whatsapp_phone,whatsapp_opt_in,whatsapp_opt_in_at').eq('user_id',user.id).maybeSingle();
+ if(readError){message('notify-preferences-status','Não foi possível consultar suas preferências. Tente novamente.');return}
+ const retained=old?.whatsapp_opt_in&&old?.whatsapp_phone===phone&&old?.whatsapp_opt_in_at;
+ const payload={user_id:user.id,email_enabled:$('notify-email').checked,whatsapp_phone:phone||null,whatsapp_opt_in:consent,whatsapp_opt_in_at:consent?(retained||new Date().toISOString()):null,updated_at:new Date().toISOString()};
  const {error}=await db.from('academy_notification_preferences').upsert(payload,{onConflict:'user_id'});
- message('notify-preferences-status',error?'Não foi possível salvar: '+error.message:'Preferências salvas. O WhatsApp depende de ativação da API oficial.');
+ if(!error)$('notify-whatsapp-phone').value=phone;
+ message('notify-preferences-status',error?'Não foi possível salvar as preferências. Tente novamente.':consent?'Autorização salva. Os avisos de movimentação serão enviados pela Central UJN quando disponíveis.':'Preferências salvas. Avisos por WhatsApp desativados.');
 });
 let refreshTicket=0,lastLoadedUserId=null,authRecoveryRetry=0,pendingContactUser=null;
 const whatsappFormat='Informe um WhatsApp com DDI e DDD. Exemplo: +55 (31) 99999-9999.';
