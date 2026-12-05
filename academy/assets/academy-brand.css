@@ -1,0 +1,141 @@
+:root {
+  --ujn-navy: #12375b;
+  --ujn-navy-dark: #0b2946;
+  --ujn-orange: #ff8200;
+  --ujn-orange-ink: #934600;
+  --ujn-blue-tint: #edf3f9;
+  --ujn-orange-tint: #fff4e7;
+  --ujn-line: #d4e0eb;
+  --navy: var(--ujn-navy);
+  --dark: var(--ujn-navy-dark);
+  --teal: var(--ujn-orange-ink);
+  --ink: var(--ujn-navy-dark);
+  --light: var(--ujn-blue-tint);
+  --acad-navy: var(--ujn-navy);
+  --acad-primary: var(--ujn-navy);
+  --acad-text: var(--ujn-navy-dark);
+  --acad-border: var(--ujn-line);
+  --academy-primary: var(--ujn-navy);
+  --academy-focus: var(--ujn-orange-ink);
+}
+
+.ujn-academy-brand {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  width: clamp(130px, 16vw, 207px);
+  max-width: 100%;
+  line-height: 0;
+  text-decoration: none;
+}
+
+.ujn-academy-brand img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+footer .ujn-academy-brand { width: 148px; }
+main > .ujn-academy-brand { margin-bottom: 12px; }
+
+body, :where(main,.wrap,.portal-wrap,.shell,.container) {
+  color: var(--ujn-navy-dark) !important;
+}
+
+:where(header,.bar,.top,footer) {
+  color: var(--ujn-navy-dark) !important;
+  border-color: var(--ujn-line) !important;
+}
+
+header nav a:hover, :where(main,.tools) a:not([class]) {
+  color: var(--ujn-navy);
+}
+
+:where(h1,h2,h3,h4) { color: var(--ujn-navy-dark); }
+:where(a,button,input,select,textarea,summary):focus-visible {
+  outline-color: var(--ujn-orange-ink) !important;
+}
+
+body .bar, body .bar span {
+  background: var(--ujn-blue-tint) !important;
+  color: var(--ujn-navy) !important;
+}
+
+.hero {
+  background-color: var(--ujn-blue-tint) !important;
+  border-bottom-color: var(--ujn-line) !important;
+}
+
+.hero .herotext, .hero .assurance, .hero .tag, .hero .buttons {
+  background-color: transparent !important;
+}
+
+.hero :is(h1,p,.assurance span) { color: var(--ujn-navy-dark) !important; }
+.hero h1 em, .hero .tag, .section .eyebrow, .steps article > span, .stats b {
+  color: var(--ujn-orange-ink) !important;
+}
+
+.hero-visual img { filter: drop-shadow(0 10px 20px rgba(11, 41, 70, .12)); }
+
+body .navcta, .hero .buttons .btn.light, .section.order .btn.light,
+body button.primary, #visitor-view .portal-auth-card button.primary,
+#student-view .portal-card button.primary, #student-view .academy-pix-inner > button.primary,
+#student-view .academy-cert-pending button.primary,
+#student-view :is(#new-request,#upload-section,#academy-account) button.primary,
+body[data-mode] header nav button {
+  background: var(--ujn-navy) !important;
+  border-color: var(--ujn-navy) !important;
+  color: #fff !important;
+}
+
+body .navcta:hover, .hero .buttons .btn.light:hover, .section.order .btn.light:hover,
+body button.primary:hover, #visitor-view .portal-auth-card button.primary:hover,
+#student-view .portal-card button.primary:hover {
+  background: var(--ujn-navy-dark) !important;
+  border-color: var(--ujn-navy-dark) !important;
+}
+
+.hero .buttons .btn.outline {
+  background: #fff !important;
+  color: var(--ujn-navy) !important;
+  border-color: var(--ujn-line) !important;
+}
+
+.stats div, .section.shade, .section.order { background: var(--ujn-blue-tint); }
+.section.order :is(h2,p) { color: var(--ujn-navy-dark); }
+.steps article, .tags span { border-color: var(--ujn-line); }
+
+#student-view .portal-heading {
+  background: var(--ujn-blue-tint) !important;
+  border-color: var(--ujn-line) !important;
+}
+
+#student-view .portal-heading :is(h1,p,#student-email,#academy-logout) { color: var(--ujn-navy-dark) !important; }
+#student-view .portal-heading .eyebrow { color: var(--ujn-orange-ink) !important; }
+#student-view .academy-hero-actions a { background: #fff !important; color: var(--ujn-navy) !important; border-color: var(--ujn-line) !important; }
+#student-view .academy-hero-actions a:hover,
+#student-view .mobile-quick-nav a[aria-current="page"] {
+  background: var(--ujn-orange-tint) !important;
+  color: var(--ujn-orange-ink) !important;
+  border-color: var(--ujn-orange) !important;
+}
+
+body[data-mode] header {
+  background: #fff !important;
+  border-bottom: 1px solid var(--ujn-line);
+  flex-wrap: wrap;
+}
+
+body[data-mode] header :is(a,span) { color: var(--ujn-navy); }
+body[data-mode] header .brand { display: inline-flex; align-items: center; flex-wrap: wrap; }
+body[data-mode] .eyebrow { color: var(--ujn-orange-ink); }
+
+@media (max-width: 430px) {
+  header:has(.ujn-academy-brand) { gap: 10px; }
+  header .navcta { padding-inline: 10px; }
+}
+body[data-mode] header .brand > .ujn-academy-brand {
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
