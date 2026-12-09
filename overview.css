@@ -21,6 +21,20 @@
 }
 .top .status[data-state="live"]::before { background: #6bedb3; }
 .tabs { flex-wrap: wrap; }
+.tabs > a:not(#nice-protocolos-link) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 16px;
+  border-radius: 9px;
+  color: #607080;
+  font: 700 14px "Segoe UI", Arial, sans-serif;
+  text-decoration: none;
+}
+.tabs > a:not(#nice-protocolos-link):hover {
+  background: #e8f0f7;
+  color: var(--n);
+}
 .tabs :is(button,a):focus-visible, #visao :is(select,button):focus-visible {
   outline: 3px solid #2f75b5; outline-offset: 3px;
 }
