@@ -1,7 +1,47 @@
 const url=Deno.env.get("SUPABASE_URL")||"",anon=Deno.env.get("SUPABASE_ANON_KEY")||"",service=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")||"";
 const RESOURCE=url+"/functions/v1/academy-mcp",METADATA=RESOURCE+"/oauth-protected-resource";
 const headers={"content-type":"application/json","access-control-allow-origin":"*","access-control-allow-headers":"authorization,apikey,content-type,mcp-protocol-version,mcp-session-id","access-control-allow-methods":"POST,GET,OPTIONS","access-control-expose-headers":"WWW-Authenticate"};
-const catalog=[{name:"academy_my_protocols",description:"Read only your own protocols",inputSchema:{type:"object",properties:{limit:{type:"integer",minimum:1,maximum:30}}}},{name:"academy_my_certificates",description:"Read only issued certificates linked to your account",inputSchema:{type:"object",properties:{}}},{name:"academy_help",description:"Explain how to submit evidence and monitor protocols",inputSchema:{type:"object",properties:{}}}];
+const ACADEMY="https://www.protocolo.me/academy/";
+const codePattern=/^ACA-[A-F0-9]{18}$/;
+const publicAuth=[{type:"noauth"}];
+const accountAuth=[{type:"oauth2",scopes:[]}];
+function tool(name,description,inputSchema,securitySchemes,openWorldHint=false){
+ return {
+  name,description,inputSchema,securitySchemes,
+  annotations:{readOnlyHint:true,destructiveHint:false,openWorldHint},
+  _meta:{securitySchemes}
+ };
+}
+const catalog=[
+ tool("academy_my_protocols","Consulte o andamento das solicitações de certificado da própria conta conectada do UJN Academy. Use quando o titular quiser saber a etapa do protocolo ou se a análise avançou.",{type:"object",properties:{limit:{type:"integer",minimum:1,maximum:30}}},accountAuth),
+ tool("academy_my_certificates","Liste certificados emitidos e vinculados à própria conta conectada do UJN Academy, com seus códigos de verificação.",{type:"object",properties:{}},accountAuth),
+ tool("academy_help","Oriente sobre requisitos e comprovantes para solicitar um certificado de atividade acadêmica documentada pelo UJN Academy, como um grupo de estudos ou projeto coletivo. A análise das evidências e a emissão seguem o processo do Academy.",{type:"object",properties:{},additionalProperties:false},publicAuth),
+ tool("academy_verify_certificate","Verifique um certificado emitido pelo UJN Academy usando o código informado no documento. Use para conferir autenticidade, situação do registro ou se o documento é de teste. Solicite o código se ele não tiver sido fornecido. Não use para certificados de outros emissores.",{
+  type:"object",properties:{code:{type:"string",description:"Código do certificado UJN Academy, no formato ACA- seguido de 18 caracteres hexadecimais.",pattern:"^[Aa][Cc][Aa]-[0-9a-fA-F]{18}$"}},required:["code"],additionalProperties:false
+ },publicAuth,true)
+];
+
+async function verifyCertificate(code){
+ const endpoint=new URL(url+"/functions/v1/academy-verify");
+ endpoint.searchParams.set("codigo",code);
+ const response=await fetch(endpoint,{
+  headers:{apikey:anon},redirect:"error",signal:AbortSignal.timeout(8000)
+ });
+ if(response.status===404 && (await response.json()).valid===false)return {status:"NAO_LOCALIZADO"};
+ if(!response.ok)throw Error("Verificação indisponível");
+ const result=await response.json();
+ const verificationUrl=ACADEMY+"validar/?codigo="+encodeURIComponent(code);
+ if(result.valid===true){
+  const production=result.environment==="production";
+  return {status:production?"ATIVO":"REGISTRO_DE_TESTE",verification_url:verificationUrl,
+   message:production?"Registro ativo. A aceitação das horas depende da instituição destinatária.":"Registro de homologação técnica, sem valor comercial."};
+ }
+ if(result.valid!==false)throw Error("Resposta inesperada do verificador");
+ return {status:result.status==="REVOGADO"?"REVOGADO":"NAO_VALIDADO",verification_url:verificationUrl};
+}
+function toolResult(id,result){
+ return ok(id,{content:[{type:"text",text:JSON.stringify(result)}]});
+}
 const send=(body,status=200)=>new Response(JSON.stringify(body),{status,headers});
 const ok=(id,result)=>send({jsonrpc:"2.0",id,result});
 const fail=(id,code,message)=>send({jsonrpc:"2.0",id,error:{code,message}});
@@ -11,21 +51,33 @@ Deno.serve(async req=>{
  if(req.method==="GET"&&new URL(req.url).pathname.endsWith("/oauth-protected-resource"))return send({resource:RESOURCE,authorization_servers:[url+"/auth/v1"],bearer_methods_supported:["header"]});
  if(req.method!=="POST")return send({error:"Use JSON-RPC POST"},405);
  let input;try{input=await req.json()}catch{return send({error:"Invalid JSON"},400)}
+ if(!input||Array.isArray(input)||typeof input!=="object")return fail(null,-32600,"Invalid request");
  const id=input.id??null;
- if(input.method==="initialize")return ok(id,{protocolVersion:"2025-06-18",capabilities:{tools:{}},serverInfo:{name:"protocolo-academy",version:"0.1.0"}});
+ if(input.method==="initialize")return ok(id,{protocolVersion:"2025-06-18",capabilities:{tools:{}},serverInfo:{name:"protocolo-academy",version:"0.2.0"}});
  if(input.method==="notifications/initialized")return new Response(null,{status:202,headers});
  if(input.method==="ping")return ok(id,{});
  if(input.method==="tools/list")return ok(id,{tools:catalog});
  if(input.method!=="tools/call")return fail(id,-32601,"Unknown method");
+ const name=input.params?.name;
+ if(!catalog.some(t=>t.name===name))return fail(id,-32602,"Unknown tool");
+ if(name==="academy_help")return toolResult(id,{
+  message:"Para solicitar a verificação de atividade acadêmica, reúna os registros da atividade e os comprovantes disponíveis. O Academy analisa a documentação e a carga horária. A aceitação do certificado depende da instituição destinatária.",
+  information_url:ACADEMY
+ });
+ if(name==="academy_verify_certificate"){
+  const supplied=input.params?.arguments?.code;
+  const code=typeof supplied==="string"?supplied.trim().toUpperCase():"";
+  if(!codePattern.test(code))return fail(id,-32602,"Informe um código ACA- seguido de 18 caracteres hexadecimais.");
+  try{return toolResult(id,await verifyCertificate(code))}
+  catch{return ok(id,{isError:true,content:[{type:"text",text:"A verificação está indisponível. Tente novamente mais tarde."}]})}
+ }
  const token=req.headers.get("authorization")||"";
  if(!token.startsWith("Bearer "))return new Response(JSON.stringify({error:"Authentication required"}),{status:401,headers:{...headers,"WWW-Authenticate":`Bearer resource_metadata="${METADATA}"`}});
  const userResponse=await fetch(url+"/auth/v1/user",{headers:{apikey:anon,authorization:token}});
  if(!userResponse.ok)return new Response(JSON.stringify({error:"Invalid session"}),{status:401,headers:{...headers,"WWW-Authenticate":`Bearer resource_metadata="${METADATA}"`}});
  const user=await userResponse.json();if(!user.id)return fail(id,-32001,"Invalid user");
- const name=input.params?.name; if(!catalog.some(t=>t.name===name))return fail(id,-32602,"Unknown tool");
  try{
  let result;
- if(name==="academy_help")result={message:"Entre em https://www.protocolo.me/academy/portal/, registre a atividade e anexe PDF, JPG ou PNG. O parecer e as horas são definidos pela equipe autorizada."};
  if(name==="academy_my_protocols"){const limit=Math.max(1,Math.min(30,Number(input.params?.arguments?.limit)||10));result=await get("academy_requests?select=id,activity,status,hours_declared,hours_verified,created_at&user_id=eq."+encodeURIComponent(user.id)+"&order=created_at.desc&limit="+limit,token)}
  if(name==="academy_my_certificates"){const own=await get("academy_requests?select=id&user_id=eq."+encodeURIComponent(user.id)+"&limit=500",token);result=own.length?await get("academy_certificates?select=request_id,certificate_code,status,issued_at&request_id=in.("+own.map(x=>x.id).join(",")+")&status=eq.EMITIDO",token):[]}
  if(service)await fetch(url+"/rest/v1/academy_ai_access_log",{method:"POST",headers:{apikey:service,authorization:"Bearer "+service,"content-type":"application/json"},body:JSON.stringify({user_id:user.id,tool_name:name,client_name:"academy-mcp",success:true})}).catch(()=>null);
