@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Conectar aplicativo | UJN Academy</title>
+  <script>
+    const authorizationId = new URL(location.href).searchParams.get('authorization_id');
+    const consent = new URL('/academy/oauth/consent/', location.origin);
+    if (authorizationId && authorizationId.length <= 500) {
+      consent.searchParams.set('authorization_id', authorizationId);
+    }
+    location.replace(consent);
+  </script>
+</head>
+<body>
+  <p>Abrindo a autorização do UJN Academy…</p>
+  <noscript>Ative o JavaScript e reinicie a conexão pelo aplicativo.</noscript>
+</body>
+</html>
