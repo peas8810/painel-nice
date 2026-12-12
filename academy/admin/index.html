@@ -74,13 +74,54 @@ table{border-collapse:separate;border-spacing:0;width:100%;background:white}th{b
 <section id="denied" class="panel" hidden><h2>Conta sem autorização administrativa</h2><p>Este usuário está autenticado, mas não possui permissão para visualizar protocolos de outros estudantes.</p><button id="signout-denied" class="btn btn-alt">Sair da conta</button></section>
 <section id="dashboard" hidden><p><a class="btn btn-alt" href="../gestao/">Gestão institucional e indicadores</a></p>
  <div class="actions"><strong id="admin-name"></strong><button id="refresh" class="btn btn-alt">Atualizar protocolos</button><button id="logout" class="btn btn-alt">Sair</button></div>
- <nav id="admin-tabs" class="admin-tabs" aria-label="Módulos da administração"><button type="button" class="active" data-panel="overview-panel">Visão geral</button><button type="button" data-panel="protocol-panel">Protocolos</button><button type="button" data-panel="students-panel">Alunos</button><button type="button" data-panel="documents-panel">Documentos</button><button type="button" data-panel="groups-panel">Projetos coletivos</button><button type="button" data-panel="finance-panel">Financeiro</button><button type="button" data-panel="certificates-panel">Certificados</button><button type="button" data-panel="categories-panel">Tipos de atividade</button><button type="button" data-panel="settings-panel">Configurações</button></nav><div id="overview-panel" class="admin-panel"><div class="stat-grid"><div class="stat"><strong id="total">—</strong><span>Protocolos no Supabase</span></div><div class="stat"><strong id="under-review">—</strong><span>Em análise / enviados</span></div><div class="stat"><strong id="approved">—</strong><span>Aprovados</span></div><div class="stat"><strong id="correction">—</strong><span>Aguardando correção</span></div></div>
+ <nav id="admin-tabs" class="admin-tabs" aria-label="Módulos da administração"><button type="button" class="active" data-panel="overview-panel">Visão geral</button><button type="button" data-panel="protocol-panel">Protocolos</button><button type="button" data-panel="students-panel">Usuários</button><button type="button" data-panel="documents-panel">Documentos</button><button type="button" data-panel="groups-panel">Projetos coletivos</button><button type="button" data-panel="finance-panel">Financeiro</button><button type="button" data-panel="certificates-panel">Certificados</button><button type="button" data-panel="categories-panel">Tipos de atividade</button><button type="button" data-panel="settings-panel">Configurações</button></nav><div id="overview-panel" class="admin-panel"><div class="stat-grid"><div class="stat"><strong id="total">—</strong><span>Protocolos no Supabase</span></div><div class="stat"><strong id="under-review">—</strong><span>Em análise / enviados</span></div><div class="stat"><strong id="approved">—</strong><span>Aprovados</span></div><div class="stat"><strong id="correction">—</strong><span>Aguardando correção</span></div></div>
  <div class="panel"><h2>Indicadores operacionais</h2><div id="academy-smart-metrics">Carregando indicadores…</div></div><div class="panel"><h2>Etapas operacionais</h2><div class="steps"><span>1. Protocolo recebido</span><span>2. Evidências e parecer</span><span>3. Convite financeiro</span><span>4. Emissão após pagamento confirmado</span></div><p class="status">Use a aba Protocolos para analisar solicitações. Os outros módulos exibem os dados disponíveis e as etapas pendentes.</p></div></div><div id="protocol-panel" class="admin-panel" hidden><div class="panel"><h2>Central de protocolos · Supabase</h2><div class="steps"><span>1. Protocolo</span><span>2. Análise documental</span><span>3. Convite para pagamento</span><span>4. Pagamento confirmado e emissão</span></div><p class="status">Solicitações feitas no portal do aluno são armazenadas no Supabase e aparecem aqui. Documentos e decisões ainda devem seguir os controles do backend privado até a migração completa.</p><div class="toolbar"><label>Buscar protocolo<input id="search" placeholder="Código, atividade, nome ou e-mail do solicitante"></label><label>Situação<select id="filter"><option value="">Todas</option><option value="ENVIADA">Recebida</option><option value="EM_ANALISE">Em análise</option><option value="PENDENTE_DOCUMENTOS">Pedir documentos</option><option value="APROVADO">Aprovado</option><option value="REPROVADO">Reprovado</option><option value="CANCELADA">Cancelado pelo aluno</option></select></label><button id="filter-reset" class="btn btn-alt">Limpar</button></div><p id="list-status" class="status" role="status"></p><div class="scroll"><table><thead><tr><th>Protocolo</th><th>Solicitante</th><th>Atividade</th><th>Tipo</th><th>Horas</th><th>Situação</th><th>Data</th><th>Ação</th></tr></thead><tbody id="rows"></tbody></table></div></div>
  <div id="legacy-section" class="panel"><h2>Histórico importado · Supabase</h2><p class="status">Os protocolos antigos já foram copiados para o Supabase, com origem e situação preservadas. O histórico original permanece guardado como contingência.</p><p id="legacy-status" class="status" role="status">Consultando espelho…</p><div class="scroll"><table><thead><tr><th>Protocolo</th><th>Aluno</th><th>Atividade</th><th>Horas verificadas</th><th>Situação</th><th>Documentos</th><th>Pagamento</th></tr></thead><tbody id="legacy-rows"></tbody></table></div></div><section id="detail" class="panel" hidden><h2>Detalhes da solicitação</h2><div id="detail-info"></div><section class="review-box"><h3>Comprovantes anexados</h3><div id="request-evidence">Consultando documentos…</div><button type="button" id="refresh-request-evidence" class="btn btn-alt">Recarregar comprovantes deste protocolo</button><p id="evidence-review-feedback" role="status"></p></section><section class="review-box"><h3>Mensagens com o estudante</h3><div id="admin-conversation" class="admin-list" role="log">Selecione um protocolo para consultar as mensagens.</div><form id="admin-message-form"><label>Responder ao estudante<textarea id="admin-message-body" rows="3" minlength="2" maxlength="2000" required placeholder="Orientação, pendência ou resposta ao estudante"></textarea></label><button type="submit" class="btn">Enviar mensagem</button></form><p id="admin-message-status" role="status" class="status"></p></section><div class="review-box"><h3>Registrar decisão documental</h3><p class="status">Sem comprovantes integrados, a aprovação está bloqueada. É possível solicitar complementação, reprovar ou registrar análise inconclusiva.</p><form id="decision-form"><label>Decisão<select id="decision-type" required><option value="">Selecione</option><option value="PENDENTE_DOCUMENTOS">Solicitar documentos</option><option value="REPROVADO">Reprovar solicitação</option><option value="INCONCLUSIVO">Análise inconclusiva</option><option value="APROVADO">Aprovar protocolo (exige evidências validadas)</option></select></label><label>Horas verificadas<input id="verified-hours" type="number" min="0" max="300" step=".01" required></label><label>Justificativa<textarea id="decision-reason" rows="4" minlength="15" maxlength="2000" required placeholder="Descreva o que precisa ser corrigido ou fundamenta a decisão"></textarea></label><button id="save-decision" type="submit" class="btn">Registrar e atualizar situação</button></form><p id="decision-feedback" role="status" class="status"></p><div id="decision-history"></div><div class="release-box"><h3>Pagamento por Pix direto</h3><p class="status">A aprovação libera automaticamente o Pix. O participante utiliza a chave CNPJ da Editora UJN e envia o comprovante. A equipe confirma o crédito bancário antes da emissão. Mercado Pago e NuPay ficam desativados neste lançamento.</p><button id="start-checkout" hidden type="button" class="btn">Checkout temporariamente indisponível</button><button id="refresh-test-checkout" hidden type="button" class="btn btn-alt">Checkout de teste oculto</button><button id="release-payment" type="button" class="btn btn-alt">Reparar liberação financeira</button><button id="send-invites" type="button" class="btn btn-alt">Enviar e-mail pendente</button><button id="issue-certificate" type="button" class="btn btn-alt">Emitir após confirmação</button><p id="release-feedback" role="status"></p></div></div><p class="status">Pix: chave CNPJ 53.275.018/0001-62. Comprovantes de pagamento não substituem a verificação do crédito no extrato bancário.</p></section>
  </div><div id="groups-panel" class="admin-panel" hidden><section class="panel"><h2>Projetos coletivos · Pacotes de certificados</h2><p class="status">Vincule o projeto a um protocolo de atividade aprovado e com evidências documentais validadas. O pacote é quitado em uma única cobrança Pix. Os códigos só são gerados e liberados depois da conferência do crédito. Cada participante emite seu registro individual sem pagar novamente.</p>
 <div class="review-box" style="display:grid;gap:12px;max-width:760px"><label>Projeto documental aprovado<select id="academy-group-source"><option value="">Carregando projetos aprovados…</option></select></label><label>Quantidade de participantes (1 a 100)<input type="number" id="academy-group-capacity" min="1" max="100" value="10"></label><p id="academy-group-quote" class="status">10 certificados × R$ 50,00 = R$ 500,00</p><button class="btn" id="academy-group-create" type="button">Criar projeto e cobrança Pix</button><p class="status" id="academy-group-status" role="status"></p></div>
 <section id="academy-group-generated" hidden class="review-box"><h3>Códigos exclusivos gerados</h3><p class="status">Os códigos completos são apresentados somente nesta geração. Baixe o CSV e guarde-o em local protegido; o banco armazena apenas o resumo criptográfico dos códigos.</p><p id="academy-group-link"></p><button class="btn" type="button" id="academy-group-export">Baixar códigos CSV</button><div id="academy-group-code-list" class="admin-list"></div></section>
-<div class="review-box" style="margin:18px 0;padding:24px;background:#f8fafb"><p class="status"><strong>PRÉVIA DOCUMENTAL — SEM VALIDADE</strong></p><div style="border:2px double #b8985d;padding:28px;max-width:760px;background:white;text-align:center"><strong style="letter-spacing:3px;color:#15364b">EDITORA UJN · ACADEMY</strong><h3 style="font-size:25px;color:#173c53;margin:16px 0">ATESTADO DE VERIFICAÇÃO DOCUMENTAL</h3><p>Registro individual de participação em atividade coletiva</p><p><strong>Nome do participante</strong></p><p>Atividade e carga horária conforme projeto analisado</p><p style="color:#ad382e;font-weight:800">MODELO — NÃO É CERTIFICADO EMITIDO</p></div><p class="status">A versão final incluirá dados individuais, segunda folha com ementa, identificação e validação pública. A prévia não possui código válido, assinatura ou valor comprobatório.</p></div><div class="review-box"><h3>Projetos cadastrados</h3><button class="btn btn-alt" type="button" id="academy-group-refresh">Atualizar projetos</button><div id="academy-group-projects" class="admin-list"></div></div></section></div><div id="students-panel" class="admin-panel" hidden><section class="panel"><h2>Cadastros e responsáveis</h2><p class="status">Lista de estudantes vinculados aos protocolos. O e-mail do cadastro não é exposto em consultas públicas.</p><div id="students-content" class="scroll"></div></section></div><div id="documents-panel" class="admin-panel" hidden><section class="panel"><h2>Gestão de comprovantes</h2><p class="status">O portal ainda não recebe anexos autenticados. Nenhum documento pode ser considerado validado sem upload privado, revisão e auditoria.</p><div id="doc-summary"></div><div id="doc-health" class="admin-list"></div><button id="refresh-doc-health" type="button" class="btn btn-alt">Atualizar situação dos documentos</button></section></div><div id="finance-panel" class="admin-panel" hidden><section class="panel"><h2>Gestão financeira</h2><p class="status">Acompanhe a jornada completa: solicitação aprovada → pagamento recebido → conferência bancária → certificado emitido e disponível ao aluno.</p><div class="academy-finance-steps"><span>1. Aprovação acadêmica</span><span>2. Pagamento</span><span>3. Conferência</span><span>4. Certificado disponível</span></div><section class="review-box"><h3>Notificações automáticas — E-mail e WhatsApp</h3><p class="status">Fila transacional. O WhatsApp usa somente a API oficial da Meta, opt-in e modelos aprovados. O envio requer credenciais privadas.</p><div id="notifications-summary" class="admin-list"></div><p class="status">ENVIADO = aceite pelo provedor; ENTREGUE = confirmação de recebimento via webhook (quando disponível).</p><div id="delivery-metrics" class="admin-list"></div><div class="actions"><button type="button" id="refresh-notifications" class="btn btn-alt">Atualizar fila</button><button type="button" id="process-notification" class="btn btn-alt">Processar uma notificação</button></div><p id="notification-feedback" role="status"></p></section><section class="review-box"><h3>Comprovantes Pix direto — conferência bancária</h3><p class="status">Leitura automática disponível para imagens e PDFs. O OCR verifica informações aparentes, mas não autentica o comprovante nem comprova o crédito. A confirmação financeira continua restrita ao SUPER_ADMIN após conferência bancária.</p><div class="actions"><button id="refresh-manual-pix" type="button" class="btn btn-alt">Atualizar comprovantes Pix</button></div><p id="manual-pix-admin-status" class="status" role="status"></p><div id="manual-pix-admin-list" class="admin-list"></div></section><section class="review-box"><h3>Projetos coletivos · Pix de correções adicionais</h3><p class="status">A conferência exige crédito efetivo no extrato da Editora UJN. Somente depois de confirmado será liberada uma correção adicional do PDF.</p><button type="button" id="academy-group-extra-refresh" class="btn btn-alt">Atualizar comprovantes de correções</button><p id="academy-group-extra-status" role="status"></p><div id="academy-group-extra-list" class="admin-list"></div></section><section class="review-box" id="academy-mp-readiness-panel" hidden><h3>Mercado Pago — Diagnóstico de produção</h3><p class="status">Verificação técnica de credenciais, titular recebedor, webhook e checklist de homologação. Nenhuma cobrança será realizada por este diagnóstico.</p><div class="actions"><button id="academy-check-payment-readiness" type="button" class="btn btn-alt">Verificar integração</button></div><div id="academy-payment-readiness-result" class="admin-list" role="status"></div></section><div id="finance-summary"></div><div class="actions"><button id="refresh-finance" class="btn btn-alt" type="button">Atualizar financeiro</button><button id="process-emails" class="btn btn-alt" type="button">Processar um e-mail pendente</button></div><p id="finance-feedback" class="status" role="status"></p></section></div><div id="certificates-panel" class="admin-panel" hidden><section class="panel"><h2>Certificados e validação pública</h2><p class="status">Emissão comercial e QR Codes ainda não homologados. Este painel não gera certificados sem confirmação financeira e documentação validada.</p><div id="cert-summary"></div><p class="status">Os certificados só serão efetivamente emitidos pelo gerador protegido após pagamento confirmado. O arquivo PDF ficará privado no Storage e poderá ser baixado pelo aluno.</p></section></div><div id="categories-panel" class="admin-panel" hidden><section class="panel"><h2>Tipos de atividade</h2><form id="category-form" class="actions"><label>Nova categoria<input id="category-name" minlength="3" maxlength="80" required placeholder="Ex.: Capacitação interna"></label><button class="btn" type="submit">Adicionar categoria</button></form><p id="category-feedback" class="status" role="status"></p><div id="categories-content"></div></section></div><div id="settings-panel" class="admin-panel" hidden><section class="panel"><h2>Configurações da operação</h2><div id="settings-content"></div><section class="review-box"><h3>Instituições parceiras — preparação SaaS</h3><p class="status">Cadastre instituições em modo inativo. Nenhum dado ou acesso é liberado até a homologação do isolamento multi-institucional.</p><form id="tenant-registration"><label>Nome da instituição<input id="tenant-name" required minlength="3" maxlength="150"></label><label>Identificador (letras minúsculas, números e hífen)<input id="tenant-slug" required minlength="3" maxlength="60" pattern="[a-z0-9-]+"></label><button class="btn" type="submit">Cadastrar instituição inativa</button></form><p id="tenant-feedback" role="status"></p><div id="tenant-list"></div><div class="review-box"><h3>API de integração institucional</h3><p class="status">Crie chaves individuais para os parceiros. Por segurança, instituições inativas não podem usar a API. A chave será mostrada somente uma vez. Não compartilhe por e-mail ou WhatsApp.</p><form id="api-key-form"><label>ID da instituição<input id="api-tenant-id" type="text" placeholder="UUID da instituição" required></label><label>Identificação da chave<input id="api-key-label" minlength="3" maxlength="100" placeholder="Integração ERP acadêmico" required></label><button class="btn" type="submit">Gerar chave da API</button></form><p id="api-key-feedback" role="status" class="status"></p><textarea id="api-key-once" rows="3" readonly hidden aria-label="Chave privada exibida uma única vez"></textarea><button id="api-copy-key" type="button" class="btn btn-alt" hidden>Copiar chave</button><div id="api-key-list"></div><section class="review-box"><h3>Solicitações recebidas pela API</h3><p class="status">Recebimentos para análise. Ainda não representam certificados aprovados ou emitidos.</p><div id="partner-api-requests"></div><button id="refresh-api-requests" type="button" class="btn btn-alt">Atualizar solicitações externas</button></section><button id="api-list-keys" type="button" class="btn btn-alt">Consultar chaves da instituição</button></div><div id="tenant-list-secondary" aria-hidden="true"></div><button id="refresh-tenants" type="button" class="btn btn-alt">Atualizar instituições</button></section><h3>Conferência da migração</h3><p class="status">As importações antigas só podem ser consideradas concluídas após comparar as contagens e verificar os anexos, as decisões e os pagamentos.</p><div id="migration-status" class="admin-list"></div><div class="actions"><button id="import-files" class="btn btn-alt" type="button">Importar arquivos históricos do Drive</button></div><p id="import-feedback" class="status" role="status"></p></section><section class="panel"><h2>Contingência — sistema anterior</h2><p class="status">Os novos pedidos devem ser processados exclusivamente no Supabase. O sistema anterior permanece acessível somente para conferência e contingência, sem novas operações comerciais.</p><a id="legacy-link" class="btn" href="#" target="_blank" rel="noopener noreferrer">Consultar arquivo histórico</a></section></div>
+<div class="review-box" style="margin:18px 0;padding:24px;background:#f8fafb"><p class="status"><strong>PRÉVIA DOCUMENTAL — SEM VALIDADE</strong></p><div style="border:2px double #b8985d;padding:28px;max-width:760px;background:white;text-align:center"><strong style="letter-spacing:3px;color:#15364b">EDITORA UJN · ACADEMY</strong><h3 style="font-size:25px;color:#173c53;margin:16px 0">ATESTADO DE VERIFICAÇÃO DOCUMENTAL</h3><p>Registro individual de participação em atividade coletiva</p><p><strong>Nome do participante</strong></p><p>Atividade e carga horária conforme projeto analisado</p><p style="color:#ad382e;font-weight:800">MODELO — NÃO É CERTIFICADO EMITIDO</p></div><p class="status">A versão final incluirá dados individuais, segunda folha com ementa, identificação e validação pública. A prévia não possui código válido, assinatura ou valor comprobatório.</p></div><div class="review-box"><h3>Projetos cadastrados</h3><button class="btn btn-alt" type="button" id="academy-group-refresh">Atualizar projetos</button><div id="academy-group-projects" class="admin-list"></div></div></section></div><div id="students-panel" class="admin-panel" hidden>
+ <section class="panel">
+  <h2>Usuários e cadastros</h2>
+  <div id="account-management" hidden>
+   <div class="actions"><button id="account-new" type="button" class="btn">Cadastrar usuário</button></div>
+   <form id="account-editor" class="review-box" hidden>
+    <h3 id="account-editor-title">Cadastrar usuário</h3>
+    <div class="toolbar">
+     <label>E-mail de acesso<input id="account-email" type="email" maxlength="254" autocomplete="off" required></label>
+     <label>Senha nova<input id="account-password" type="password" minlength="12" autocomplete="new-password"></label>
+    </div>
+    <p id="account-password-help" class="status"></p>
+    <div class="actions">
+     <button id="account-save" type="submit" class="btn">Salvar usuário</button>
+     <button id="account-cancel" type="button" class="btn btn-alt">Cancelar</button>
+    </div>
+   </form>
+   <p id="account-feedback" class="status" role="status"></p>
+  </div>
+  <div class="toolbar"><label>Buscar usuário<input id="account-search" type="search" placeholder="Nome ou e-mail"></label></div>
+  <div id="students-content" class="scroll"></div>
+ </section>
+ <section class="panel">
+  <h2>Minha conta</h2>
+  <p id="account-self-email" class="status"></p>
+  <details>
+   <summary>Alterar minha senha</summary>
+   <form id="account-self-form" class="review-box">
+    <div class="toolbar">
+     <label>Nova senha<input id="account-self-password" type="password" minlength="12" autocomplete="new-password" required></label>
+     <label>Confirmar nova senha<input id="account-self-confirm" type="password" minlength="12" autocomplete="new-password" required></label>
+     <label id="account-self-code-label" hidden>Código de segurança<input id="account-self-code" type="text" inputmode="numeric" autocomplete="one-time-code"></label>
+    </div>
+    <div class="actions">
+     <button id="account-self-save" type="submit" class="btn">Salvar nova senha</button>
+     <button id="account-self-reauth" type="button" class="btn btn-alt" hidden>Enviar código de segurança</button>
+    </div>
+   </form>
+  </details>
+  <p id="account-self-feedback" class="status" role="status"></p>
+ </section>
+</div><div id="documents-panel" class="admin-panel" hidden><section class="panel"><h2>Gestão de comprovantes</h2><p class="status">O portal ainda não recebe anexos autenticados. Nenhum documento pode ser considerado validado sem upload privado, revisão e auditoria.</p><div id="doc-summary"></div><div id="doc-health" class="admin-list"></div><button id="refresh-doc-health" type="button" class="btn btn-alt">Atualizar situação dos documentos</button></section></div><div id="finance-panel" class="admin-panel" hidden><section class="panel"><h2>Gestão financeira</h2><p class="status">Acompanhe a jornada completa: solicitação aprovada → pagamento recebido → conferência bancária → certificado emitido e disponível ao aluno.</p><div class="academy-finance-steps"><span>1. Aprovação acadêmica</span><span>2. Pagamento</span><span>3. Conferência</span><span>4. Certificado disponível</span></div><section class="review-box"><h3>Notificações automáticas — E-mail e WhatsApp</h3><p class="status">Fila transacional. O WhatsApp usa somente a API oficial da Meta, opt-in e modelos aprovados. O envio requer credenciais privadas.</p><div id="notifications-summary" class="admin-list"></div><p class="status">ENVIADO = aceite pelo provedor; ENTREGUE = confirmação de recebimento via webhook (quando disponível).</p><div id="delivery-metrics" class="admin-list"></div><div class="actions"><button type="button" id="refresh-notifications" class="btn btn-alt">Atualizar fila</button><button type="button" id="process-notification" class="btn btn-alt">Processar uma notificação</button></div><p id="notification-feedback" role="status"></p></section><section class="review-box"><h3>Comprovantes Pix direto — conferência bancária</h3><p class="status">Leitura automática disponível para imagens e PDFs. O OCR verifica informações aparentes, mas não autentica o comprovante nem comprova o crédito. A confirmação financeira continua restrita ao SUPER_ADMIN após conferência bancária.</p><div class="actions"><button id="refresh-manual-pix" type="button" class="btn btn-alt">Atualizar comprovantes Pix</button></div><p id="manual-pix-admin-status" class="status" role="status"></p><div id="manual-pix-admin-list" class="admin-list"></div></section><section class="review-box"><h3>Projetos coletivos · Pix de correções adicionais</h3><p class="status">A conferência exige crédito efetivo no extrato da Editora UJN. Somente depois de confirmado será liberada uma correção adicional do PDF.</p><button type="button" id="academy-group-extra-refresh" class="btn btn-alt">Atualizar comprovantes de correções</button><p id="academy-group-extra-status" role="status"></p><div id="academy-group-extra-list" class="admin-list"></div></section><section class="review-box" id="academy-mp-readiness-panel" hidden><h3>Mercado Pago — Diagnóstico de produção</h3><p class="status">Verificação técnica de credenciais, titular recebedor, webhook e checklist de homologação. Nenhuma cobrança será realizada por este diagnóstico.</p><div class="actions"><button id="academy-check-payment-readiness" type="button" class="btn btn-alt">Verificar integração</button></div><div id="academy-payment-readiness-result" class="admin-list" role="status"></div></section><div id="finance-summary"></div><div class="actions"><button id="refresh-finance" class="btn btn-alt" type="button">Atualizar financeiro</button><button id="process-emails" class="btn btn-alt" type="button">Processar um e-mail pendente</button></div><p id="finance-feedback" class="status" role="status"></p></section></div><div id="certificates-panel" class="admin-panel" hidden><section class="panel"><h2>Certificados e validação pública</h2><p class="status">Emissão comercial e QR Codes ainda não homologados. Este painel não gera certificados sem confirmação financeira e documentação validada.</p><div id="cert-summary"></div><p class="status">Os certificados só serão efetivamente emitidos pelo gerador protegido após pagamento confirmado. O arquivo PDF ficará privado no Storage e poderá ser baixado pelo aluno.</p></section></div><div id="categories-panel" class="admin-panel" hidden><section class="panel"><h2>Tipos de atividade</h2><form id="category-form" class="actions"><label>Nova categoria<input id="category-name" minlength="3" maxlength="80" required placeholder="Ex.: Capacitação interna"></label><button class="btn" type="submit">Adicionar categoria</button></form><p id="category-feedback" class="status" role="status"></p><div id="categories-content"></div></section></div><div id="settings-panel" class="admin-panel" hidden><section class="panel"><h2>Configurações da operação</h2><div id="settings-content"></div><section class="review-box"><h3>Instituições parceiras — preparação SaaS</h3><p class="status">Cadastre instituições em modo inativo. Nenhum dado ou acesso é liberado até a homologação do isolamento multi-institucional.</p><form id="tenant-registration"><label>Nome da instituição<input id="tenant-name" required minlength="3" maxlength="150"></label><label>Identificador (letras minúsculas, números e hífen)<input id="tenant-slug" required minlength="3" maxlength="60" pattern="[a-z0-9-]+"></label><button class="btn" type="submit">Cadastrar instituição inativa</button></form><p id="tenant-feedback" role="status"></p><div id="tenant-list"></div><div class="review-box"><h3>API de integração institucional</h3><p class="status">Crie chaves individuais para os parceiros. Por segurança, instituições inativas não podem usar a API. A chave será mostrada somente uma vez. Não compartilhe por e-mail ou WhatsApp.</p><form id="api-key-form"><label>ID da instituição<input id="api-tenant-id" type="text" placeholder="UUID da instituição" required></label><label>Identificação da chave<input id="api-key-label" minlength="3" maxlength="100" placeholder="Integração ERP acadêmico" required></label><button class="btn" type="submit">Gerar chave da API</button></form><p id="api-key-feedback" role="status" class="status"></p><textarea id="api-key-once" rows="3" readonly hidden aria-label="Chave privada exibida uma única vez"></textarea><button id="api-copy-key" type="button" class="btn btn-alt" hidden>Copiar chave</button><div id="api-key-list"></div><section class="review-box"><h3>Solicitações recebidas pela API</h3><p class="status">Recebimentos para análise. Ainda não representam certificados aprovados ou emitidos.</p><div id="partner-api-requests"></div><button id="refresh-api-requests" type="button" class="btn btn-alt">Atualizar solicitações externas</button></section><button id="api-list-keys" type="button" class="btn btn-alt">Consultar chaves da instituição</button></div><div id="tenant-list-secondary" aria-hidden="true"></div><button id="refresh-tenants" type="button" class="btn btn-alt">Atualizar instituições</button></section><h3>Conferência da migração</h3><p class="status">As importações antigas só podem ser consideradas concluídas após comparar as contagens e verificar os anexos, as decisões e os pagamentos.</p><div id="migration-status" class="admin-list"></div><div class="actions"><button id="import-files" class="btn btn-alt" type="button">Importar arquivos históricos do Drive</button></div><p id="import-feedback" class="status" role="status"></p></section><section class="panel"><h2>Contingência — sistema anterior</h2><p class="status">Os novos pedidos devem ser processados exclusivamente no Supabase. O sistema anterior permanece acessível somente para conferência e contingência, sem novas operações comerciais.</p><a id="legacy-link" class="btn" href="#" target="_blank" rel="noopener noreferrer">Consultar arquivo histórico</a></section></div>
 </section>
 </main><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script><script src="../assets/auth-config.js"></script><script src="../assets/config.js"></script><script>
 (async()=>{
@@ -88,7 +129,7 @@ const $=id=>document.getElementById(id),show=(id,value)=>{$(id).hidden=!value};
 $('legacy-link').href=window.ACADEMY_CONFIG.adminWebAppUrl+'?view=admin';
 const cfg=window.ACADEMY_AUTH_CONFIG||{};
 if(!window.supabase?.createClient||!cfg.url||!cfg.publishableKey){$('loading').textContent='Não foi possível carregar o serviço de autenticação.';return}
-const db=window.supabase.createClient(cfg.url,cfg.publishableKey);let records=[],chosen=null,recordLoad=0;
+const db=window.supabase.createClient(cfg.url,cfg.publishableKey);let records=[],chosen=null,recordLoad=0,currentAdminId=null;
 function fail(message){$('list-status').textContent=message}
 async function loadRecords(){
  const load=++recordLoad;
@@ -591,6 +632,9 @@ async function access(){
  show('login-box',false);show('denied',false);show('dashboard',true);
  const {data:currentRole}=await db.rpc('academy_admin_my_role');
  const role=currentRole||'NONE';
+ currentAdminId=user.id;
+ $('account-self-email').textContent=user.email||'';
+ show('account-management',role==='SUPER_ADMIN');
  $('admin-name').textContent=(role==='SUPER_ADMIN'?'Administrador geral':role==='TESTER'?'Acesso de testes':'Administrador')+' · '+user.email;
  window.academyAdminRole=role;if(role!=='SUPER_ADMIN'){['release-payment','start-checkout','send-invites','issue-certificate','import-files','process-emails'].forEach(id=>{const button=$(id);if(button){button.disabled=true;button.title='Entre com a conta SUPER_ADMIN para realizar cobranças e emissões'}});$('release-feedback').textContent='Sua conta é '+role+'. Para criar cobranças, entre com a conta SUPER_ADMIN.';}else{$('start-checkout').disabled=true;$('start-checkout').title='Selecione um protocolo aprovado';}
 await Promise.all([loadRecords(),loadLegacy(),loadCategories(),reloadFinance(),reloadCertificates()]);renderModuleSummaries();loadManualPix();if(role==='SUPER_ADMIN'){academyGroupRefresh();academyGroupExtraList()}
@@ -599,13 +643,203 @@ $('decision-form').addEventListener('submit',async e=>{e.preventDefault();if(!ch
 $('login').addEventListener('submit',async e=>{e.preventDefault();$('login-feedback').textContent='Autenticando…';const {error}=await db.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});$('password').value='';if(error){$('login-feedback').textContent='Acesso não autorizado: '+error.message;return}await access()});
 async function logout(){
  recordLoad++;records=[];chosen=null;
+ studentLoad++;studentAccounts=[];currentAdminId=null;
+ closeAccountEditor();
+ $('account-search').value='';
+ $('account-feedback').textContent='';
+ $('account-self-form').reset();
+ $('account-self-feedback').textContent='';
+ $('account-self-email').textContent='';
+ $('account-self-code-label').hidden=true;
+ $('account-self-reauth').hidden=true;
+ $('students-content').replaceChildren();
  $('rows').replaceChildren();$('detail-info').replaceChildren();show('detail',false);
  await db.auth.signOut();await access();
 }
 $('logout').onclick=logout;$('signout-denied').onclick=logout;$('refresh').onclick=()=>Promise.all([loadRecords(),loadLegacy()]);
 $('search').oninput=render;$('filter').onchange=render;$('filter-reset').onclick=()=>{$('search').value='';$('filter').value='';render()};
 document.querySelectorAll('#admin-tabs button').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('#admin-tabs button').forEach(x=>x.classList.toggle('active',x===b));document.querySelectorAll('.admin-panel').forEach(p=>p.hidden=p.id!==b.dataset.panel);if(b.dataset.panel==='students-panel')renderStudents();if(b.dataset.panel==='settings-panel'){renderSettings();loadMigrationStatus()}}));
-async function renderStudents(){const el=$('students-content');el.replaceChildren();const heading=document.createElement('p');heading.className='status';heading.textContent='Consultando cadastros protegidos…';el.append(heading);const {data,error}=await db.rpc('academy_admin_students');el.replaceChildren();if(error){el.textContent='Erro de autorização ou consulta: '+error.message;return}const list=data||[];const p=document.createElement('p');p.className='admin-muted';p.textContent=list.length+' cadastro(s) encontrado(s). Apenas administradores podem consultar este diretório.';el.append(p);const table=document.createElement('table'),thead=document.createElement('thead'),tr=document.createElement('tr');['Estudante','E-mail','Confirmado','Protocolos','Cadastro'].forEach(v=>{const th=document.createElement('th');th.textContent=v;tr.append(th)});thead.append(tr);table.append(thead);const body=document.createElement('tbody');list.forEach(x=>{const row=document.createElement('tr');[x.full_name||'—',x.email||'—',x.confirmed?'Sim':'Não',x.requests_count,new Date(x.registered_at).toLocaleDateString('pt-BR')].forEach(v=>{const cell=document.createElement('td');cell.textContent=String(v??'—');row.append(cell)});body.append(row)});table.append(body);el.append(table)}
+let studentAccounts = [];
+let studentLoad = 0;
+let editingAccount = null;
+
+function showAccountEditor(account) {
+ const form = $('account-editor');
+ form.reset();
+ editingAccount = account;
+ $('account-editor-title').textContent = account ? 'Editar usuário' : 'Cadastrar usuário';
+ $('account-email').value = account?.email || '';
+ $('account-password').required = !account;
+ $('account-password-help').textContent = account
+  ? 'Deixe a senha em branco para manter a atual.'
+  : 'Defina uma senha inicial de pelo menos 12 caracteres.';
+ $('account-feedback').textContent = '';
+ form.hidden = false;
+ form.scrollIntoView({block:'nearest'});
+ $('account-email').focus({preventScroll:true});
+}
+
+function closeAccountEditor() {
+ $('account-editor').reset();
+ $('account-editor').hidden = true;
+ editingAccount = null;
+}
+
+function drawStudentAccounts() {
+ const container = $('students-content');
+ const search = $('account-search').value.trim().toLocaleLowerCase('pt-BR');
+ const list = studentAccounts.filter(account =>
+  [account.full_name, account.email].some(value => String(value || '').toLocaleLowerCase('pt-BR').includes(search)));
+ container.replaceChildren();
+ const summary = document.createElement('p');
+ summary.className = 'status';
+ summary.textContent = list.length ? list.length + ' cadastro(s) encontrado(s).' : 'Nenhum cadastro encontrado.';
+ container.append(summary);
+ if (!list.length) return;
+
+ const canManage = window.academyAdminRole === 'SUPER_ADMIN';
+ const table = document.createElement('table');
+ const heading = table.createTHead().insertRow();
+ const columns = ['Nome', 'E-mail', 'Confirmado', 'Protocolos', 'Cadastro'];
+ if (canManage) columns.push('Ação');
+ for (const label of columns) {
+  const cell = document.createElement('th');
+  cell.scope = 'col';
+  cell.textContent = label;
+  heading.append(cell);
+ }
+ const body = table.createTBody();
+ for (const account of list) {
+  const row = body.insertRow();
+  const date = account.registered_at ? new Date(account.registered_at).toLocaleDateString('pt-BR') : '—';
+  for (const value of [account.full_name, account.email, account.confirmed ? 'Sim' : 'Não', account.requests_count, date]) {
+   row.insertCell().textContent = String(value ?? '—') || '—';
+  }
+  if (!canManage) continue;
+  const actions = row.insertCell();
+  if (account.user_id === currentAdminId) {
+   actions.textContent = 'Minha conta';
+   continue;
+  }
+  const edit = document.createElement('button');
+  edit.type = 'button';
+  edit.className = 'btn btn-alt';
+  edit.textContent = 'Editar';
+  edit.setAttribute('aria-label', 'Editar ' + (account.email || 'usuário'));
+  edit.onclick = () => showAccountEditor(account);
+  actions.append(edit);
+ }
+ container.append(table);
+}
+
+async function renderStudents() {
+ const sequence = ++studentLoad;
+ $('students-content').textContent = 'Consultando cadastros…';
+ const {data, error} = await db.rpc('academy_admin_students');
+ if (sequence !== studentLoad) return;
+ studentAccounts = error ? [] : data || [];
+ if (error) {
+  $('students-content').textContent = 'Não foi possível consultar os cadastros.';
+  return;
+ }
+ drawStudentAccounts();
+}
+
+$('account-new').onclick = () => showAccountEditor(null);
+$('account-cancel').onclick = closeAccountEditor;
+$('account-search').oninput = drawStudentAccounts;
+$('account-editor').onsubmit = async event => {
+ event.preventDefault();
+ if ($('account-save').disabled || !event.currentTarget.reportValidity()) return;
+ const email = $('account-email').value.trim().toLowerCase();
+ const password = $('account-password').value;
+ const account = editingAccount;
+ const changedEmail = email !== account?.email?.toLowerCase();
+ if (account && !changedEmail && !password) {
+  $('account-feedback').textContent = 'Altere o e-mail ou informe uma nova senha.';
+  return;
+ }
+ const form = event.currentTarget;
+ const inputs = [...form.querySelectorAll('input, button')];
+ inputs.forEach(input => { input.disabled = true; });
+ $('account-feedback').textContent = 'Salvando usuário…';
+ try {
+  const {data, error} = await db.functions.invoke('academy-manage-accounts', {
+   body: {
+    action: account ? 'update' : 'create',
+    userId: account?.user_id,
+    email: changedEmail ? email : undefined,
+    password: password || undefined,
+   },
+  });
+  if (error || !data?.ok) {
+   const failure = await error?.context?.json?.().catch(() => null);
+   $('account-feedback').textContent = failure?.error || 'Não foi possível salvar o usuário.';
+   return;
+  }
+  closeAccountEditor();
+  if (!account) $('account-search').value = email;
+  $('account-feedback').textContent = account ? 'Usuário atualizado.' : 'Usuário cadastrado.';
+  await renderStudents();
+ } catch {
+  $('account-feedback').textContent = 'Não foi possível salvar o usuário.';
+ } finally {
+  $('account-password').value = '';
+  inputs.forEach(input => { input.disabled = false; });
+ }
+};
+
+$('account-self-form').onsubmit = async event => {
+ event.preventDefault();
+ const button = $('account-self-save');
+ if (button.disabled || !event.currentTarget.reportValidity()) return;
+ const password = $('account-self-password').value;
+ const feedback = $('account-self-feedback');
+ if (password !== $('account-self-confirm').value) {
+  feedback.textContent = 'As senhas digitadas são diferentes.';
+  return;
+ }
+ const nonce = $('account-self-code').value.trim();
+ button.disabled = true;
+ feedback.textContent = 'Atualizando senha…';
+ try {
+  const {error} = await db.auth.updateUser({password, ...(nonce ? {nonce} : {})});
+  if (error?.code === 'reauthentication_needed' || error?.code === 'reauthentication_not_valid') {
+   $('account-self-reauth').hidden = false;
+   feedback.textContent = 'Confirme sua identidade com o código enviado ao e-mail da conta.';
+   return;
+  }
+  if (error) {
+   feedback.textContent = 'Não foi possível alterar a senha. Confira se a nova senha é diferente da atual e atende à política de acesso.';
+   return;
+  }
+  $('account-self-form').reset();
+  $('account-self-code-label').hidden = true;
+  $('account-self-reauth').hidden = true;
+  feedback.textContent = 'Sua senha foi atualizada.';
+ } catch {
+  feedback.textContent = 'Não foi possível alterar a senha agora.';
+ } finally {
+  button.disabled = false;
+ }
+};
+
+$('account-self-reauth').onclick = async () => {
+ const button = $('account-self-reauth');
+ button.disabled = true;
+ try {
+  const {error} = await db.auth.reauthenticate();
+  $('account-self-feedback').textContent = error ? 'Não foi possível enviar o código.' : 'Digite o código recebido por e-mail e salve a senha.';
+  if (!error) {
+   $('account-self-code-label').hidden = false;
+   $('account-self-code').focus();
+  }
+ } catch {
+  $('account-self-feedback').textContent = 'Não foi possível enviar o código.';
+ } finally {
+  button.disabled = false;
+ }
+};
 function renderModuleSummaries(){const makeNote=(id,title,desc)=>{const e=$(id);e.replaceChildren();const box=document.createElement('div');box.className='empty-info';box.textContent=title+' — '+desc;e.append(box)};
 makeNote('doc-summary','Documentos privados integrados','Abra o protocolo para visualizar e validar individualmente os comprovantes.');
 
