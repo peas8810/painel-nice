@@ -111,6 +111,10 @@ table{border-collapse:separate;border-spacing:0;width:100%;background:white}th{b
     <div class="toolbar">
      <label>Nova senha<input id="account-self-password" type="password" minlength="12" autocomplete="new-password" required></label>
      <label>Confirmar nova senha<input id="account-self-confirm" type="password" minlength="12" autocomplete="new-password" required></label>
+     <div id="account-self-mfa" hidden>
+      <label id="account-self-factor-label">Autenticador<select id="account-self-factor"></select></label>
+      <label>Código do aplicativo autenticador<input id="account-self-mfa-code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6"></label>
+     </div>
      <label id="account-self-code-label" hidden>Código de segurança<input id="account-self-code" type="text" inputmode="numeric" autocomplete="one-time-code"></label>
     </div>
     <div class="actions">
@@ -650,6 +654,7 @@ async function logout(){
  $('account-self-form').reset();
  $('account-self-feedback').textContent='';
  $('account-self-email').textContent='';
+ resetAccountMfa();
  $('account-self-code-label').hidden=true;
  $('account-self-reauth').hidden=true;
  $('students-content').replaceChildren();
@@ -789,6 +794,31 @@ $('account-editor').onsubmit = async event => {
  }
 };
 
+function resetAccountMfa() {
+ $('account-self-mfa').hidden = true;
+ $('account-self-mfa-code').value = '';
+ $('account-self-mfa-code').required = false;
+ $('account-self-factor').replaceChildren();
+}
+
+async function requestAccountMfa(feedback) {
+ const {data, error} = await db.auth.mfa.listFactors();
+ const factors = data?.totp || [];
+ if (error || !factors.length) {
+  feedback.textContent = 'A alteração exige verificação em duas etapas. Não foi possível carregar o autenticador da conta.';
+  return;
+ }
+ const picker = $('account-self-factor');
+ picker.replaceChildren(...factors.map((factor, index) =>
+  new Option(factor.friendly_name || ('Autenticador ' + (index + 1)), factor.id)));
+ $('account-self-factor-label').hidden = factors.length === 1;
+ $('account-self-mfa').hidden = false;
+ const field = $('account-self-mfa-code');
+ field.required = true;
+ feedback.textContent = 'Informe o código de seis dígitos do seu aplicativo autenticador e clique em Salvar nova senha.';
+ field.focus();
+}
+
 $('account-self-form').onsubmit = async event => {
  event.preventDefault();
  const button = $('account-self-save');
@@ -803,17 +833,42 @@ $('account-self-form').onsubmit = async event => {
  button.disabled = true;
  feedback.textContent = 'Atualizando senha…';
  try {
+  if (!$('account-self-mfa').hidden) {
+   const field = $('account-self-mfa-code');
+   const {error: mfaError} = await db.auth.mfa.challengeAndVerify({
+    factorId: $('account-self-factor').value, code: field.value.trim(),
+   });
+   if (mfaError) {
+    field.value = '';
+    feedback.textContent = ['mfa_verification_failed', 'mfa_challenge_expired'].includes(mfaError.code)
+     ? 'Código inválido ou expirado. Digite o código atual do seu aplicativo autenticador.'
+     : 'Não foi possível confirmar a verificação em duas etapas. Tente novamente.';
+    field.focus();
+    return;
+   }
+   resetAccountMfa();
+  }
   const {error} = await db.auth.updateUser({password, ...(nonce ? {nonce} : {})});
+  if (error?.code === 'insufficient_aal') {
+   await requestAccountMfa(feedback);
+   return;
+  }
   if (error?.code === 'reauthentication_needed' || error?.code === 'reauthentication_not_valid') {
    $('account-self-reauth').hidden = false;
    feedback.textContent = 'Confirme sua identidade com o código enviado ao e-mail da conta.';
    return;
   }
   if (error) {
-   feedback.textContent = 'Não foi possível alterar a senha. Confira se a nova senha é diferente da atual e atende à política de acesso.';
+   feedback.textContent = ({
+    same_password: 'A nova senha precisa ser diferente da atual.',
+    weak_password: 'A nova senha foi recusada pela política de segurança.',
+    session_expired: 'Sua sessão expirou. Entre novamente para alterar a senha.',
+    session_not_found: 'Sua sessão foi encerrada. Entre novamente para alterar a senha.',
+   })[error.code] || 'Não foi possível alterar a senha agora.';
    return;
   }
   $('account-self-form').reset();
+  resetAccountMfa();
   $('account-self-code-label').hidden = true;
   $('account-self-reauth').hidden = true;
   feedback.textContent = 'Sua senha foi atualizada.';
