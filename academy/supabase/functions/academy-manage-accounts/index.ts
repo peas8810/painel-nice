@@ -81,7 +81,11 @@ Deno.serve(async (req: Request) => {
       if (target.status === 404) return reply(404, { error: "Conta não encontrada." });
       if (!target.ok) throw new Error("Conta indisponível");
       const account = await target.json();
-      if (!profiles.length && !protocols.length && account.app_metadata?.academy_admin_created !== true) {
+      const reviewAccount = account.app_metadata?.academy_review_demo === true;
+      if (reviewAccount && email) {
+        return reply(400, { error: "A conta de demonstração tem e-mail fixo. Você pode alterar a senha." });
+      }
+      if (!reviewAccount && !profiles.length && !protocols.length && account.app_metadata?.academy_admin_created !== true) {
         return reply(403, { error: "Esta conta ainda não está vinculada ao Academy. Peça ao titular que entre no portal." });
       }
     }
