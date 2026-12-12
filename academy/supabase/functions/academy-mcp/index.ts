@@ -24,6 +24,9 @@ const catalog=[
 ];
 
 async function verifyCertificate(code){
+ if(code==="ACA-D3A012120000000001"){
+  return {status:"REGISTRO_DE_TESTE",message:"Exemplo fictício do UJN Academy. Sem validade como certificado e sem registro de emissão comercial."};
+ }
  const endpoint=new URL(url+"/functions/v1/academy-verify");
  endpoint.searchParams.set("codigo",code);
  const response=await fetch(endpoint,{
