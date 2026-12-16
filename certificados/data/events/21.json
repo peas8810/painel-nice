@@ -1,0 +1,17 @@
+{
+  "id": 21,
+  "status": "EMISSAO_ABERTA",
+  "protocolo_nice": "",
+  "titulo": "Simpósio de Linguagem Oral e Escrita",
+  "tipo": "Simpósio",
+  "data_evento": "2026-11-09",
+  "campus_unidade": "Teófilo Otoni",
+  "local": "AlfaUnipac",
+  "carga_horaria": "4",
+  "responsavel": "Renata Maia Vitor Chalub Lima",
+  "descricao": "Simpósio de Linguagem Oral e Escrita no dia 09 de novembro de 2026 como ouvintes, carga horária 4h.",
+  "emissao_inicio": "2026-12-16T21:16:00.000Z",
+  "emissao_fim": "2027-02-24T21:16:00.000Z",
+  "certificados_emitidos": 0,
+  "updated_at": "2026-12-16T21:20:29.083Z"
+}
