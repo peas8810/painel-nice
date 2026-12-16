@@ -1,6 +1,15 @@
 {
-  "updated_at": "2026-11-24T18:05:36.252Z",
+  "updated_at": "2026-12-16T21:20:32.324Z",
   "events": [
+    {
+      "id": 21,
+      "titulo": "Simpósio de Linguagem Oral e Escrita",
+      "data_evento": "2026-11-09",
+      "campus_unidade": "Teófilo Otoni",
+      "protocolo_nice": "",
+      "status": "EMISSAO_ABERTA",
+      "certificados_emitidos": 0
+    },
     {
       "id": 19,
       "titulo": "Vacina+ Vida: Protegendo nossos pequenos",
