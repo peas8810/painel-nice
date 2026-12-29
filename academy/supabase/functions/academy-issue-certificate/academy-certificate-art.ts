@@ -75,7 +75,7 @@ export async function renderDiploma({name,activity,startDate,endDate,hours,code,
  put("Participante: "+ascii(name,95),55,461,10,sans,muted);
  put("Periodo: "+formatDate(startDate)+" a "+formatDate(endDate)+"   |   Participantes informados: "+(summary.participantsCount??"nao informado"),55,445,9.5,sans,muted);
  put("Horas declaradas: "+(summary.declaredHours??hours)+"   |   Horas documentalmente verificadas: "+hours,55,430,10.5,sansBold,teal);
- let y=405;
+ y=405; // reset the existing layout cursor for the verso
  const section=(title)=>{put(title.toUpperCase(),55,y,10,sansBold,teal);y-=14;};
  const paragraph=(value,maxLines=3)=>{const parts=split(value||"Nao informado nos documentos apresentados.",sans,9.3,716,maxLines);for(const line of parts){put(line,58,y,9.3,sans,navy);y-=12;}y-=5};
  section("Ementa declarada pelo solicitante");
