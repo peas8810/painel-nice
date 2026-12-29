@@ -19,9 +19,15 @@ const CRON_SECRET=setting("ACADEMY_DISPATCH_CRON_SECRET")||"";
  if(!API_URL||!SR||!ANON)return out(503,{error:"Backend unavailable"});
  try{
   const schedulerKey=req.headers.get("x-academy-cron-secret")||"";
-  const schedulerAllowed=Boolean(CRON_SECRET)&&schedulerKey.length===CRON_SECRET.length&&schedulerKey===CRON_SECRET;
+  const dbSchedulerKey=req.headers.get("x-academy-db-scheduler")||"";
+  const dbSecret=dbSchedulerKey?await db("/rest/v1/rpc/academy_notification_scheduler_key","POST",{}):"";
+  const dbSchedulerAllowed=typeof dbSecret==="string"&&dbSecret.length>=32&&dbSchedulerKey.length===dbSecret.length&&dbSchedulerKey===dbSecret;
+  const schedulerAllowed=dbSchedulerAllowed||(Boolean(CRON_SECRET)&&schedulerKey.length===CRON_SECRET.length&&schedulerKey===CRON_SECRET);
   if(!schedulerAllowed&&!(await authorized(req)))return out(403,{error:"Admin or authorized scheduler required"});
-  const jobs=await db("/rest/v1/rpc/academy_claim_notification","POST",{});
+  const input=await req.json().catch(()=>({}));
+  if(input.health===true)return out(200,{scheduler:true,email_configured:Boolean(EMAIL_KEY&&FROM),automatic_history_excluded:true});
+  if(schedulerAllowed&&(!EMAIL_KEY||!FROM))return out(503,{error:"Email service not configured; queue untouched"});
+  const jobs=await db("/rest/v1/rpc/"+(schedulerAllowed?"academy_claim_notification_fresh":"academy_claim_notification"),"POST",{});
   if(!jobs.length)return out(200,{processed:0});
   const job=jobs[0],statusPath="/rest/v1/academy_notification_outbox?id=eq."+job.id;
   try{
@@ -30,18 +36,25 @@ const CRON_SECRET=setting("ACADEMY_DISPATCH_CRON_SECRET")||"";
    const title=kinds[job.kind];if(!title)throw Error("Unsupported event type");
    const portal=job.kind==="PROTOCOL_MESSAGE_ADMIN"?"https://www.protocolo.me/academy/admin/":"https://www.protocolo.me/academy/portal/";
    let extraLink=portal;
-   if(job.kind==="PAYMENT_RELEASED"){const p=await db("/rest/v1/academy_payment_releases?select=checkout_url,payment_status&request_id=eq."+job.request_id);const link=p[0]?.checkout_url; if(!link||p[0]?.payment_status!=="AGUARDANDO_PAGAMENTO")throw Error("Checkout link not yet ready");const url=new URL(link);if(url.protocol!=="https:"||!(url.hostname==="mercadopago.com.br"||url.hostname.endsWith(".mercadopago.com.br")))throw Error("Untrusted payment link");extraLink=url.toString()}
+   if(job.kind==="PAYMENT_RELEASED"){const p=await db("/rest/v1/academy_payment_releases?select=checkout_url,payment_status&request_id=eq."+job.request_id);const link=p[0]?.checkout_url; if(!["AGUARDANDO_PAGAMENTO","AGUARDANDO_CHECKOUT"].includes(p[0]?.payment_status))throw Error("Payment no longer pending");if(link){const url=new URL(link);if(url.protocol!=="https:"||!(url.hostname==="mercadopago.com.br"||url.hostname.endsWith(".mercadopago.com.br")))throw Error("Untrusted payment link");extraLink=url.toString()}else if(job.channel==="EMAIL"){extraLink=portal}else throw Error("Checkout link not yet ready")}
    let providerId;
    if(job.channel==="EMAIL"){
     if(!EMAIL_KEY||!FROM)throw Error("Email service not configured");
-    const html='<p>'+esc(title)+' no Protocolo Academy.</p><p>Protocolo: <strong>'+esc(job.request_id)+'</strong></p><p>Acesse o <a href="'+extraLink+'">Acessar o Protocolo Academy</a> para consultar os detalhes e as próximas etapas.</p><p>Esta é uma mensagem transacional relacionada ao seu protocolo.</p>';
+    const certificateLink=job.kind==="CERTIFICATE_READY"?"<p>Para verificar um certificado por código ou consultar seus protocolos com sua conta conectada, <a href=\"https://chatgpt.com/plugins/plugin_asdk_app_6b1fd34da6b88191a881c278e5ab7962\">abra o UJN Academy no ChatGPT</a>.</p>":"";
+    const html='<p>'+esc(title)+' no Protocolo Academy.</p><p>Protocolo: <strong>'+esc(job.request_id)+'</strong></p><p>Acesse o <a href="'+extraLink+'">Acessar o Protocolo Academy</a> para consultar os detalhes e as próximas etapas.</p>'+certificateLink+'<p>Esta é uma mensagem transacional relacionada ao seu protocolo.</p>';
     const r=await fetch("https://api.resend.com/emails",{method:"POST",headers:{"authorization":"Bearer "+EMAIL_KEY,"content-type":"application/json","Idempotency-Key":"academy-notification-"+job.id},body:JSON.stringify({from:FROM,to:[job.recipient],subject:"Academy — "+title,html})});
     const d=await r.json();if(!r.ok||!d.id)throw Error("Email provider rejected request");providerId=String(d.id);
    }else{
     if(!WA_TOKEN||!PHONE_ID||!/^v\d+\.\d+$/.test(setting("META_GRAPH_VERSION")))throw Error("WhatsApp Business API not configured");
     if(!/^\+[1-9]\d{7,14}$/.test(job.recipient))throw Error("Invalid WhatsApp number");
-    const template=TEMPLATE_PREFIX+templates[job.kind];
-    const body={messaging_product:"whatsapp",to:job.recipient.slice(1),type:"template",template:{name:template,language:{code:"pt_BR"},components:[{type:"body",parameters:[{type:"text",text:String(job.request_id).slice(0,36)}]}]}};
+    // Payment invitations use a separate, preapproved Meta template with two body variables:
+    // {{1}} = protocol ID and {{2}} = authenticated Mercado Pago checkout URL.
+    const paymentTemplate=setting("ACADEMY_WHATSAPP_PAYMENT_LINK_TEMPLATE")||"";
+    if(job.kind==="PAYMENT_RELEASED"&&!paymentTemplate)throw Error("Approved WhatsApp payment-link template not configured");
+    const template=job.kind==="PAYMENT_RELEASED"?paymentTemplate:TEMPLATE_PREFIX+templates[job.kind];
+    const parameters=[{type:"text",text:String(job.request_id).slice(0,36)}];
+    if(job.kind==="PAYMENT_RELEASED")parameters.push({type:"text",text:extraLink});
+    const body={messaging_product:"whatsapp",to:job.recipient.slice(1),type:"template",template:{name:template,language:{code:"pt_BR"},components:[{type:"body",parameters}]}};
     const r=await fetch("https://graph.facebook.com/"+setting("META_GRAPH_VERSION")+"/"+encodeURIComponent(PHONE_ID)+"/messages",{method:"POST",headers:{"authorization":"Bearer "+WA_TOKEN,"content-type":"application/json"},body:JSON.stringify(body)});
     const d=await r.json();if(!r.ok||!d.messages?.[0]?.id)throw Error("Meta rejected notification (check approved template and phone)");providerId=d.messages[0].id;
    }

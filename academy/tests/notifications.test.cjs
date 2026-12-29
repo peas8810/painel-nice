@@ -21,3 +21,5 @@ test('payment notification accepts provider URL without shadowing the URL constr
 test('untrusted payment URL never reaches email provider',async()=>{
  const r=await run('https://mercadopago.com.br.evil.invalid/checkout');assert.equal(r.body.status,'FAILED');assert.ok(!r.calls.some(x=>x.url==='https://api.resend.com/emails'));
 });
+
+test('manual Pix payment notification uses authenticated portal without a checkout URL',async()=>{const r=await run(null);assert.equal(r.body.status,'accepted_by_provider');const email=r.calls.find(x=>x.url==='https://api.resend.com/emails');assert.ok(JSON.parse(email.opts.body).html.includes('https://www.protocolo.me/academy/portal/'));assert.ok(r.calls.some(x=>x.url.includes('academy_claim_notification_fresh')));});
