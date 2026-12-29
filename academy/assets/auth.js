@@ -31,41 +31,60 @@ function academyDownloadPdf(objectUrl,code){
 }
 window.addEventListener('pagehide',()=>{for(const url of academyPdfObjects)URL.revokeObjectURL(url);academyPdfObjects.clear()});
 
-async function academyCheckGoogleProvider(){
+// Social access uses the same Supabase client and onboarding as email access.
+const academyProviders={google:'Google',github:'GitHub',azure:'Microsoft'};
+const academySocialButtons=Array.from(document.querySelectorAll('[data-academy-provider]'));
+const academySocialStatus='google-login-status';
+let academyOAuthPending=false;
+async function academyCheckProvider(provider){
  try{
   const response=await fetch(cfg.url+'/auth/v1/settings',{headers:{apikey:cfg.publishableKey},signal:AbortSignal.timeout(7000)});
   if(!response.ok)return null;
   const settings=await response.json();
-  if(settings?.external && typeof settings.external.google==='boolean')return settings.external.google;
-  return null;
+  const value=settings?.external?.[provider];
+  return typeof value==='boolean'?value:null;
  }catch{return null}
 }
 const academyOauthError=new URLSearchParams(location.search).get('error_description')||
  new URLSearchParams(location.hash.slice(1)).get('error_description');
-if(academyOauthError && /provider is not enabled|unsupported provider/i.test(academyOauthError)){
- message('google-login-status','O acesso pelo Google ainda não foi ativado no Academy. Use e-mail e senha enquanto a configuração é concluída.');
+if(academyOauthError){
+ message(academySocialStatus,/provider is not enabled|unsupported provider/i.test(academyOauthError)?
+  'Este provedor ainda não está habilitado no Academy. Escolha outra forma de acesso.':
+  'Não foi possível concluir o acesso pela conta externa. Tente novamente ou entre com e-mail e senha.');
 }
-$('google-login').addEventListener('click',async()=>{
- const button=$('google-login');if(button.disabled)return;
- button.disabled=true;
- message('google-login-status','Verificando acesso pelo Google…');
- try{
-  const googleEnabled=await academyCheckGoogleProvider();
-  if(googleEnabled===false){
-   message('google-login-status','Login Google indisponível: o provedor está desativado no Supabase do Academy. A equipe precisa habilitá-lo em Authentication → Providers → Google. Você ainda pode entrar com e-mail e senha.');
-   button.disabled=false;return;
+for(const button of academySocialButtons){
+ button.addEventListener('click',async()=>{
+  const provider=button.dataset.academyProvider,label=academyProviders[provider];
+  if(academyOAuthPending||!label)return;
+  academyOAuthPending=true;
+  for(const item of academySocialButtons)item.disabled=true;
+  message(academySocialStatus,'Verificando acesso pelo '+label+'…');
+  let redirecting=false;
+  try{
+   const enabled=await academyCheckProvider(provider);
+   if(enabled===false){
+    message(academySocialStatus,'O acesso pelo '+label+' ainda não está habilitado. Utilize outra opção ou entre com e-mail e senha.');
+    return;
+   }
+   message(academySocialStatus,'Abrindo '+label+' para autenticação…');
+   const options={redirectTo:new URL('/academy/portal/',location.origin).href};
+   if(provider==='azure')options.scopes='email';
+   const {data,error}=await db.auth.signInWithOAuth({provider,options});
+   if(error)throw error;
+   if(!data?.url)throw new Error('OAuth redirect unavailable');
+   redirecting=true;
+  }catch(error){
+   message(academySocialStatus,/provider is not enabled|unsupported provider/i.test(String(error?.message||error))?
+    'O acesso pelo '+label+' ainda não está habilitado. Escolha outra opção.':
+    'Não foi possível abrir o acesso pelo '+label+'. Tente novamente ou entre com e-mail e senha.');
+  }finally{
+   if(!redirecting){academyOAuthPending=false;for(const item of academySocialButtons)item.disabled=false;}
   }
-  message('google-login-status','Abrindo o Google para autenticação…');
-  const {data,error}=await db.auth.signInWithOAuth({provider:'google',options:{redirectTo:new URL('/academy/portal/',location.origin).href}});
-  if(error)throw error;
-  if(!data?.url){
-   message('google-login-status','Não foi possível abrir a autenticação do Google. Tente novamente ou entre com e-mail e senha.');
-   button.disabled=false;
-  }
- }catch(error){
-  message('google-login-status','Não foi possível entrar com Google: '+String(error?.message||error).slice(0,160)+'. Você pode usar e-mail e senha.');
-  button.disabled=false;
- }
+ });
+}
+// Restore buttons if the visitor returns from a provider using the browser Back action.
+window.addEventListener('pageshow',()=>{
+ academyOAuthPending=false;for(const item of academySocialButtons)item.disabled=false;
 });
 async function loadActivityTypes(){
  const input=$('activity-type');
