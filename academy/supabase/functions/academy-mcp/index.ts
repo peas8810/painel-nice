@@ -4,6 +4,8 @@ const url=Deno.env.get("SUPABASE_URL")||"",anon=Deno.env.get("SUPABASE_ANON_KEY"
 const RESOURCE=url+"/functions/v1/academy-mcp",METADATA=RESOURCE+"/oauth-protected-resource";
 const headers={"content-type":"application/json","access-control-allow-origin":"*","access-control-allow-headers":"authorization,apikey,content-type,mcp-protocol-version,mcp-session-id","access-control-allow-methods":"POST,GET,OPTIONS","access-control-expose-headers":"WWW-Authenticate"};
 const ACADEMY="https://www.protocolo.me/academy/";
+const PUBLIC_VERIFICATION=ACADEMY+"validar/";
+const STUDENT_PORTAL=ACADEMY+"portal/";
 const codePattern=/^ACA-[A-F0-9]{18}$/;
 const publicAuth=[{type:"noauth"}];
 const accountAuth=[{type:"oauth2",scopes:[]}];
@@ -15,27 +17,27 @@ function tool(name,description,inputSchema,securitySchemes,openWorldHint=false){
  };
 }
 const catalog=[
- tool("academy_my_protocols","Consulte o andamento das solicitações de certificado da própria conta conectada do UJN Academy. Use quando o titular quiser saber a etapa do protocolo ou se a análise avançou.",{type:"object",properties:{limit:{type:"integer",minimum:1,maximum:30}}},accountAuth),
- tool("academy_my_certificates","Liste certificados emitidos e vinculados à própria conta conectada do UJN Academy, com seus códigos de verificação.",{type:"object",properties:{}},accountAuth),
- tool("academy_help","Oriente sobre requisitos e comprovantes para solicitar um certificado de atividade acadêmica documentada pelo UJN Academy, como um grupo de estudos ou projeto coletivo. A análise das evidências e a emissão seguem o processo do Academy.",{type:"object",properties:{},additionalProperties:false},publicAuth),
- tool("academy_verify_certificate","Verifique um certificado emitido pelo UJN Academy usando o código informado no documento. Use para conferir autenticidade, situação do registro ou se o documento é de teste. Solicite o código se ele não tiver sido fornecido. Não use para certificados de outros emissores.",{
+ tool("academy_my_protocols","Use quando o usuário pedir para acompanhar seus protocolos do UJN Academy, saber se sua atividade foi aprovada ou consultar a situação de seu pedido de certificado. Requer a conta do titular conectada e retorna apenas registros dessa conta.",{type:"object",properties:{limit:{type:"integer",minimum:1,maximum:30}}},accountAuth),
+ tool("academy_my_certificates","Use quando o usuário quiser encontrar seus certificados do UJN Academy ou recuperar seus códigos de verificação. Requer a conta do titular conectada.",{type:"object",properties:{}},accountAuth),
+ tool("academy_help","Use quando o usuário perguntar como comprovar um grupo de estudos, projeto coletivo ou outra atividade acadêmica, ou como solicitar um certificado do UJN Academy. Oriente sobre documentos e indique o portal para fazer a solicitação.",{type:"object",properties:{},additionalProperties:false},publicAuth),
+ tool("academy_verify_certificate","Use quando o usuário pedir para validar um certificado acadêmico do UJN Academy ou conferir sua autenticidade por código ACA-. A consulta pública funciona sem login. Peça o código se estiver ausente. Use o link oficial retornado para a verificação. Para documentos de outros emissores, oriente a consultar o emissor.",{
   type:"object",properties:{code:{type:"string",description:"Código do certificado UJN Academy, no formato ACA- seguido de 18 caracteres hexadecimais.",pattern:"^[Aa][Cc][Aa]-[0-9a-fA-F]{18}$"}},required:["code"],additionalProperties:false
  },publicAuth,true)
 ];
 
 async function verifyCertificate(code){
  if(code==="ACA-D3A012120000000001"){
-  return {status:"REGISTRO_DE_TESTE",message:"Exemplo fictício do UJN Academy. Sem validade como certificado e sem registro de emissão comercial."};
+  return {status:"REGISTRO_DE_TESTE",verification_url:PUBLIC_VERIFICATION,message:"Exemplo fictício do UJN Academy. Sem validade como certificado e sem registro de emissão comercial."};
  }
+ const verificationUrl=PUBLIC_VERIFICATION+"?codigo="+encodeURIComponent(code);
  const endpoint=new URL(url+"/functions/v1/academy-verify");
  endpoint.searchParams.set("codigo",code);
  const response=await fetch(endpoint,{
   headers:{apikey:anon},redirect:"error",signal:AbortSignal.timeout(8000)
  });
- if(response.status===404 && (await response.json()).valid===false)return {status:"NAO_LOCALIZADO"};
+ if(response.status===404 && (await response.json()).valid===false)return {status:"NAO_LOCALIZADO",verification_url:verificationUrl,message:"Confira o código no certificado ou leia o QR Code para tentar novamente."};
  if(!response.ok)throw Error("Verificação indisponível");
  const result=await response.json();
- const verificationUrl=ACADEMY+"validar/?codigo="+encodeURIComponent(code);
  if(result.valid===true){
   const production=result.environment==="production";
   return {status:production?"ATIVO":"REGISTRO_DE_TESTE",verification_url:verificationUrl,
@@ -43,6 +45,17 @@ async function verifyCertificate(code){
  }
  if(result.valid!==false)throw Error("Resposta inesperada do verificador");
  return {status:result.status==="REVOGADO"?"REVOGADO":"NAO_VALIDADO",verification_url:verificationUrl};
+}
+// Aggregate operations only. No payloads, identifiers, IP addresses, tokens or certificate codes.
+async function metric(channel,operation,outcome){
+ if(!service)return;
+ try{
+  await fetch(url+"/rest/v1/rpc/academy_mcp_metric",{
+   method:"POST",redirect:"error",signal:AbortSignal.timeout(1500),
+   headers:{apikey:service,authorization:"Bearer "+service,"content-type":"application/json"},
+   body:JSON.stringify({p_channel:channel,p_operation:operation,p_outcome:outcome})
+  });
+ }catch{/* metrics must never block tool availability */}
 }
 function toolResult(id,result){
  return ok(id,{content:[{type:"text",text:JSON.stringify(result)}]});
@@ -69,10 +82,12 @@ async function readChatGPTRecords(id, jwt, name, limit){
    algorithms:["ES256"],requiredClaims:["exp","iat","session_id","client_id"]
   }));
  }catch{
+  await metric("unverified_mcp",name,"rejected");
   return authRequired("Invalid session");
  }
  if(claims.client_id!==CHATGPT_CLIENT||claims.role!=="academy_chatgpt_readonly"||
     typeof claims.session_id!=="string"||!uuidPattern.test(claims.session_id)){
+  await metric("unverified_mcp",name,"rejected");
   return authRequired("Invalid session");
  }
 
@@ -88,9 +103,11 @@ async function readChatGPTRecords(id, jwt, name, limit){
   });
   if(!response.ok)throw Error("Consulta recusada");
   const records=await response.json();
-  if(!Array.isArray(records))return authRequired("Invalid session");
+  if(!Array.isArray(records)){await metric("unverified_mcp",name,"rejected");return authRequired("Invalid session");}
+  await metric("chatgpt_oauth",name,"ok");
   return toolResult(id,records);
  }catch{
+  await metric("chatgpt_oauth",name,"error");
   return ok(id,{isError:true,content:[{type:"text",text:"Consulta indisponível com as permissões desta conta."}]});
  }
 }
@@ -102,42 +119,44 @@ Deno.serve(async req=>{
  let input;try{input=await req.json()}catch{return send({error:"Invalid JSON"},400)}
  if(!input||Array.isArray(input)||typeof input!=="object")return fail(null,-32600,"Invalid request");
  const id=input.id??null;
- if(input.method==="initialize")return ok(id,{protocolVersion:"2025-06-18",capabilities:{tools:{}},serverInfo:{name:"protocolo-academy",version:"0.3.0"}});
+ if(input.method==="initialize"){await metric("public_mcp","initialize","ok");return ok(id,{protocolVersion:"2025-06-18",capabilities:{tools:{}},serverInfo:{name:"protocolo-academy",version:"0.3.0"}});}
  if(input.method==="notifications/initialized")return new Response(null,{status:202,headers});
  if(input.method==="ping")return ok(id,{});
- if(input.method==="tools/list")return ok(id,{tools:catalog});
+ if(input.method==="tools/list"){await metric("public_mcp","tools_list","ok");return ok(id,{tools:catalog});}
  if(input.method!=="tools/call")return fail(id,-32601,"Unknown method");
  const name=input.params?.name;
  if(!catalog.some(t=>t.name===name))return fail(id,-32602,"Unknown tool");
- if(name==="academy_help")return toolResult(id,{
+ if(name==="academy_help"){await metric("public_mcp",name,"ok");return toolResult(id,{
   message:"Para solicitar a verificação de atividade acadêmica, reúna os registros da atividade e os comprovantes disponíveis. O Academy analisa a documentação e a carga horária. A aceitação do certificado depende da instituição destinatária.",
-  information_url:ACADEMY
- });
+  information_url:ACADEMY,
+  request_url:STUDENT_PORTAL
+ });}
  if(name==="academy_verify_certificate"){
   const supplied=input.params?.arguments?.code;
   const code=typeof supplied==="string"?supplied.trim().toUpperCase():"";
-  if(!codePattern.test(code))return fail(id,-32602,"Informe um código ACA- seguido de 18 caracteres hexadecimais.");
-  try{return toolResult(id,await verifyCertificate(code))}
-  catch{return ok(id,{isError:true,content:[{type:"text",text:"A verificação está indisponível. Tente novamente mais tarde."}]})}
+  if(!codePattern.test(code)){await metric("public_mcp",name,"rejected");return fail(id,-32602,"Informe um código ACA- seguido de 18 caracteres hexadecimais.");}
+  try{const result=await verifyCertificate(code);await metric("public_mcp",name,"ok");return toolResult(id,result)}
+  catch{await metric("public_mcp",name,"error");return ok(id,{isError:true,content:[{type:"text",text:"A verificação está indisponível. Tente novamente mais tarde."}]})}
  }
  const token=req.headers.get("authorization")||"";
- if(!token.startsWith("Bearer "))return authRequired("Authentication required");
+ if(!token.startsWith("Bearer ")){await metric("unverified_mcp",name,"rejected");return authRequired("Authentication required");}
  const jwt=token.slice(7);
  let claims;
- try{claims=decodeJwt(jwt)}catch{return authRequired("Invalid session")}
+ try{claims=decodeJwt(jwt)}catch{await metric("unverified_mcp",name,"rejected");return authRequired("Invalid session")}
  const limit=Math.max(1,Math.min(30,Math.trunc(Number(input.params?.arguments?.limit)||10)));
  // The decoded claims only select a verifier. Neither verifier trusts the unverified payload.
  if(Object.hasOwn(claims,"client_id")||claims.role==="academy_chatgpt_readonly"){
   return readChatGPTRecords(id,jwt,name,limit);
  }
  const userResponse=await fetch(url+"/auth/v1/user",{headers:{apikey:anon,authorization:token}});
- if(!userResponse.ok)return authRequired("Invalid session");
+ if(!userResponse.ok){await metric("unverified_mcp",name,"rejected");return authRequired("Invalid session");}
  const user=await userResponse.json();if(!user.id)return fail(id,-32001,"Invalid user");
  try{
  let result;
  if(name==="academy_my_protocols"){result=await get("academy_requests?select=id,activity,status,hours_declared,hours_verified,created_at&user_id=eq."+encodeURIComponent(user.id)+"&order=created_at.desc&limit="+limit,token)}
  if(name==="academy_my_certificates"){const own=await get("academy_requests?select=id&user_id=eq."+encodeURIComponent(user.id)+"&limit=500",token);result=own.length?await get("academy_certificates?select=request_id,certificate_code,status,issued_at&request_id=in.("+own.map(x=>x.id).join(",")+")&status=eq.EMITIDO",token):[]}
  if(service)await fetch(url+"/rest/v1/academy_ai_access_log",{method:"POST",headers:{apikey:service,authorization:"Bearer "+service,"content-type":"application/json"},body:JSON.stringify({user_id:user.id,tool_name:name,client_name:"academy-mcp",success:true})}).catch(()=>null);
+ await metric("portal_mcp",name,"ok");
  return ok(id,{content:[{type:"text",text:JSON.stringify(result)}]})
- }catch{return ok(id,{isError:true,content:[{type:"text",text:"Consulta indisponível com as permissões desta conta."}]})}
+ }catch{await metric("portal_mcp",name,"error");return ok(id,{isError:true,content:[{type:"text",text:"Consulta indisponível com as permissões desta conta."}]})}
 });
